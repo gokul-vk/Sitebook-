@@ -1,258 +1,214 @@
-/* SiteBook - Database, I18N & WebView-Safe Delete Module */
-function getLocalToday() {
-  const d = new Date();
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${y}-${m}-${day}`;
-}
-
-// நள்ளிரவுக்குப் பிறகும் தானாகப் புதிய தேதியை வழங்கும் Live TODAY Getter
-Object.defineProperty(window, 'TODAY', {
-  get: getLocalToday,
-  configurable: true
-});
-
-const I18N = {
-  ta: {
-    app_title:'சைட் புக்', active_site:'● முதன்மை சைட்', sup_cash:'💼 சூப்பர்வைசர் பண இருப்பு', details:'விபரம் ▸',
-    cash_in:'வரவு', cash_out:'செலவு', balance:'இருப்பு', net:'நிகர இருப்பு', quick_tools:'⚡ விரைவு கருவிகள்',
-    t_calc:'கால்குலேட்டர்', t_mbook:'அளவு புத்தகம்', t_dpr:'Daily Report', t_photo:'சைட் போட்டோ', t_rem:'நினைவூட்டல்', t_pdf:'PDF அறிக்கை',
-    weekly_sal:'💵 வார இறுதி சம்பளம்', nav_home:'முகப்பு', nav_site:'சைட்', nav_labour:'ஆட்கள்', nav_mat:'பொருள்', nav_acc:'கணக்கு',
-    p_sites:'📋 சைட்டுகள்', add_site:'+ புதிய சைட்', edit_site:'✏️ சைட் திருத்தம்', p_labour:'👷 ஆட்கள் குழுக்கள்', add_team:'+ புதிய குழு',
-    p_mat:'🧱 மெட்டீரியல் & வாகனங்கள்', shops:'🏪 கடைகள்', vehicles:'🚜 வாகனங்கள்', all:'அனைத்தும்', by_date:'📅 தேதி தேடு',
-    add_shop:'+ புதிய கடை', add_veh:'+ புதிய வாகனம்', add_btn:'+ சேர்', back_all:'← அனைத்தும்',
-    p_acc:'💰 அக்கவுண்ட்ஸ்', btn_in:'+ வரவு (In)', btn_out:'− செலவு (Out)', today:'இன்று', date_range:'📆 இடைவெளி',
-    p_calc:'🧮 கால்குலேட்டர்கள் (19)', p_mbook:'📏 அளவு புத்தகம்', p_dpr:'📝 தினசரி அறிக்கை', p_photo:'📸 சைட் போட்டோ',
-    p_rem:'🔔 நினைவூட்டல்கள்', add_rem:'+ நினைவூட்டல்', p_pdf:'📊 PDF அறிக்கைகள்', btn_pdf:'📄 PDF அறிக்கை / Print',
-    p_set:'⚙️ அமைப்புகள் & பாதுகாப்பு', sec_title:'🛡️ பாதுகாப்பு & பர்மிஷன்கள்', backup_title:'💾 டேட்டா பேக்கப்',
-    perm_cam:'📷 கேமரா', perm_sto:'🖼️ கேலரி / Storage', app_set:'⚙️ போன் App Settings',
-    save:'💾 சேமி', edit_rates:'✏️ சம்பள ரேட்', lbl_site:'சைட்', lbl_date:'தேதி', lbl_weather:'வானிலை', lbl_lcount:'ஆட்கள் எண்ணிக்கை',
-    lbl_work:'முடிந்த வேலை', lbl_mat:'மெட்டீரியல்', lbl_note:'விபரம் / குறிப்பு', lbl_photo:'போட்டோ', lbl_comp:'கம்பெனி பெயர் (PDF)',
-    lbl_sup:'சூப்பர்வைசர் பெயர் (PDF)', lbl_sname:'சைட் பெயர்', lbl_loc:'இடம்', lbl_bud:'பட்ஜெட் (₹)', lbl_trade:'வேலை பிரிவு',
-    lbl_tname:'மேஸ்திரி / குழு பெயர்', lbl_name:'பெயர்', lbl_item:'பொருள் (23)', lbl_cname:'பொருள் பெயர்', lbl_qual:'குவாலிட்டி',
-    lbl_unit:'அலகு', lbl_veh:'வாகனம்', lbl_mode:'முறை', lbl_qty:'அளவு', lbl_rate:'ரேட் (₹)', lbl_tot:'மொத்தம் (₹)',
-    lbl_pay:'பணம் செலுத்தல்', lbl_cat:'வகை', lbl_amt:'தொகை (₹)', no_data:'பதிவுகள் இல்லை', del_confirm:'இதை நீக்கவா?',
-    credit_due:'கடன் பாக்கி', primary:'முதன்மை', set_primary:'முதன்மையாக்கு', calc_btn:'🧮 கணக்கிடு', add_batch:'+ சேர்',
-    paid:'செட்டில் ✓', bal_short:'பாக்கி', adv_short:'அட்வான்ஸ்', settle_btn:'சம்பளம் செட்டில்', undo_settle:'செட்டில் நீக்கு ↺',
-    cat_comp:'🏢 கம்பெனி வரவு', cat_comp_out:'🏢 கம்பெனி செலவு', cat_site_in:'🏗️ சைட் / ஓனர் வரவு', cat_other_in:'📝 இதர வரவு',
-    cat_site_out:'🏗️ சைட் செலவு', cat_shop:'🏪 கடை பில்', cat_veh:'🚜 வாகன வாடகை', cat_labour:'👷 ஆட்கள் சம்பளம்', cat_other_out:'📝 இதர செலவு',
-    suspense:'⏳ சஸ்பென்ஸ்', export_note:'பாதுகாப்பிற்காக போட்டோக்கள் தவிர்த்து அனைத்து கணக்குகளும் கீழே உள்ளன:'
-  },
-  en: {
-    app_title:'SiteBook', active_site:'● Primary Site', sup_cash:'💼 Supervisor Cash', details:'Details ▸',
-    cash_in:'Cash In', cash_out:'Cash Out', balance:'Balance', net:'Net Balance', quick_tools:'⚡ Quick Tools',
-    t_calc:'Calculators', t_mbook:'M-Book', t_dpr:'Daily Report', t_photo:'Site Photos', t_rem:'Reminders', t_pdf:'PDF Reports',
-    weekly_sal:'💵 Weekly Salary', nav_home:'Home', nav_site:'Sites', nav_labour:'Labour', nav_mat:'Material', nav_acc:'Accounts',
-    p_sites:'📋 Projects / Sites', add_site:'+ Add Site', edit_site:'✏️ Edit Site', p_labour:'👷 Labour Teams', add_team:'+ Add Team',
-    p_mat:'🧱 Materials & Vehicles', shops:'🏪 Shops', vehicles:'🚜 Vehicles', all:'All', by_date:'📅 By Date',
-    add_shop:'+ Add Shop', add_veh:'+ Add Vehicle', add_btn:'+ Add', back_all:'← All',
-    p_acc:'💰 Accounts', btn_in:'+ Cash In', btn_out:'− Cash Out', today:'Today', date_range:'📆 Range',
-    p_calc:'🧮 Calculators (19)', p_mbook:'📏 Measurement Book', p_dpr:'📝 Daily Report', p_photo:'📸 Site Photos',
-    p_rem:'🔔 Reminders', add_rem:'+ Add Reminder', p_pdf:'📊 PDF Reports', btn_pdf:'📄 Generate PDF / Print',
-    p_set:'⚙️ Settings & Security', sec_title:'🛡️ Security & Permissions', backup_title:'💾 Data Backup',
-    perm_cam:'📷 Camera', perm_sto:'🖼️ Gallery / Storage', app_set:'⚙️ Phone App Settings',
-    save:'💾 Save', edit_rates:'✏️ Wage Rates', lbl_site:'Site', lbl_date:'Date', lbl_weather:'Weather', lbl_lcount:'Labour Count',
-    lbl_work:'Work Done', lbl_mat:'Materials', lbl_note:'Description / Note', lbl_photo:'Photo', lbl_comp:'Company Name (PDF)',
-    lbl_sup:'Supervisor Name (PDF)', lbl_sname:'Site Name', lbl_loc:'Location', lbl_bud:'Budget (₹)', lbl_trade:'Work Trade',
-    lbl_tname:'Mestri / Team Name', lbl_name:'Name', lbl_item:'Item (23)', lbl_cname:'Custom Item Name', lbl_qual:'Quality / Grade',
-    lbl_unit:'Unit', lbl_veh:'Vehicle', lbl_mode:'Hire Mode', lbl_qty:'Quantity', lbl_rate:'Rate (₹)', lbl_tot:'Total (₹)',
-    lbl_pay:'Payment Mode', lbl_cat:'Category', lbl_amt:'Amount (₹)', no_data:'No records found', del_confirm:'Delete this item?',
-    credit_due:'Credit Due', primary:'Primary', set_primary:'Set Primary', calc_btn:'🧮 Calculate', add_batch:'+ Add',
-    paid:'Paid ✓', bal_short:'Bal', adv_short:'Adv', settle_btn:'Settle Salary', undo_settle:'Undo Paid ↺',
-    cat_comp:'🏢 Company Cash', cat_comp_out:'🏢 Company Expense', cat_site_in:'🏗️ Site / Owner In', cat_other_in:'📝 Other In',
-    cat_site_out:'🏗️ Site Expense', cat_shop:'🏪 Shop Bill', cat_veh:'🚜 Vehicle Hire', cat_labour:'👷 Labour Salary', cat_other_out:'📝 Other Expense',
-    suspense:'⏳ Suspense', export_note:'All records (excluding photos for safety) are shown below:'
-  }
-};
-
-const TRADES = {
-  masonry: { ta:'கட்டுமான குழு', en:'Masonry Team', roles:[{ta:'மேசன்',en:'Mason',r:1000},{ta:'மமுட்டியாளர்',en:'Male Helper',r:750},{ta:'சிற்றாள்',en:'Female Helper',r:600}] },
-  painter: { ta:'பெயிண்டர் குழு', en:'Painter Team', roles:[{ta:'தலைமை பெயிண்டர்',en:'Head Painter',r:1000},{ta:'உதவி பெயிண்டர்',en:'Helper',r:700}] },
-  carpenter: { ta:'கார்பெண்டர் குழு', en:'Carpenter Team', roles:[{ta:'கார்பெண்டர்',en:'Carpenter',r:1100},{ta:'உதவியாளர்',en:'Helper',r:700}] },
-  tiles: { ta:'டைல்ஸ் & கிரானைட்', en:'Tiles & Granite', roles:[{ta:'டைல்ஸ் மேசன்',en:'Tile Mason',r:1100},{ta:'உதவியாளர்',en:'Helper',r:700}] },
-  electrician: { ta:'எலக்ட்ரீஷியன்', en:'Electrician', roles:[{ta:'எலக்ட்ரீஷியன்',en:'Electrician',r:1000},{ta:'உதவியாளர்',en:'Helper',r:650}] },
-  plumber: { ta:'பிளம்பர்', en:'Plumber', roles:[{ta:'பிளம்பர்',en:'Plumber',r:1000},{ta:'உதவியாளர்',en:'Helper',r:650}] },
-  centering: { ta:'சென்டரிங் குழு', en:'Centering', roles:[{ta:'சென்டரிங்',en:'Centering',r:1000},{ta:'உதவியாளர்',en:'Helper',r:700}] },
-  barbender: { ta:'பார்பெண்டர்', en:'Bar Bender', roles:[{ta:'பார்பெண்டர்',en:'Bar Bender',r:1000},{ta:'உதவியாளர்',en:'Helper',r:700}] },
-  welding: { ta:'வெல்டிங் & கிரில்', en:'Welding', roles:[{ta:'வெல்டர்',en:'Welder',r:1000},{ta:'உதவியாளர்',en:'Helper',r:650}] },
-  pop: { ta:'ஃபால்ஸ் சீலிங் / POP', en:'False Ceiling', roles:[{ta:'டெக்னீஷியன்',en:'Technician',r:1000},{ta:'உதவியாளர்',en:'Helper',r:650}] },
-  waterproof: { ta:'வாட்டர் புரூஃபிங்', en:'Waterproofing', roles:[{ta:'டெக்னீஷியன்',en:'Technician',r:1000},{ta:'உதவியாளர்',en:'Helper',r:650}] },
-  coolie: { ta:'மண்வேலை / கூலி', en:'General Labour', roles:[{ta:'ஆண் கூலி',en:'Male',r:750},{ta:'பெண் கூலி',en:'Female',r:550}] }
-};
-
-const DAYS_LIST = [
-  {k:'mon', ta:'திங்கள்', en:'Mon'}, {k:'tue', ta:'செவ்வாய்', en:'Tue'},
-  {k:'wed', ta:'புதன்', en:'Wed'}, {k:'thu', ta:'வியாழன்', en:'Thu'},
-  {k:'fri', ta:'வெள்ளி', en:'Fri'}, {k:'sat', ta:'சனி', en:'Sat'}
-];
+/* SiteBook - Database, Schema, Language & Firebase Live Cloud Sync Module */
+const DB_STORAGE_KEY = 'sitebook_db_v4';
+const DB_TS_KEY = 'sitebook_last_updated_at';
+const FIREBASE_DB_URL = 'https://sitebook-2895d-default-rtdb.firebaseio.com';
+const SITEBOOK_SYNC_PATH = 'sitebook_shared_data/main';
 
 const DEFAULT_DATA = {
-  settings: { company: '', supervisor: '', lang: 'ta', theme: 'dark', activeSiteId: 0 },
-  sites: [], teams: [], shops: [], vehVendors: [], purchases: [],
-  vendorPayments: [], suspense: [],
-  accounts: [], mbooks: [], dprs: [], photos: [], reminders: []
+  sites: [{ id: 1, name: 'Main Site', loc: 'Tiruchengode' }],
+  teams: [],
+  purchases: [],
+  vendorPayments: [],
+  shops: [{ id: 1, name: 'Main Hardware Shop' }],
+  vehVendors: [{ id: 1, name: 'Lorry / Tipper Transport' }],
+  accounts: [],
+  suspense: [],
+  mbooks: [],
+  dprs: [],
+  photos: [],
+  reminders: [],
+  settings: {
+    company: 'SiteBook Construction',
+    supervisor: '',
+    lang: 'ta',
+    theme: 'theme-gold'
+  }
 };
 
 function cloneDefaultDb() {
   return JSON.parse(JSON.stringify(DEFAULT_DATA));
 }
 
-function loadDbSafe() {
-  try {
-    const raw = localStorage.getItem('sitebook_db_v4');
-    if (!raw) return cloneDefaultDb();
-    const parsed = JSON.parse(raw);
-    return parsed && typeof parsed === 'object' ? parsed : cloneDefaultDb();
-  } catch (e) {
-    return cloneDefaultDb();
-  }
-}
-
-let db = loadDbSafe();
+let db = cloneDefaultDb();
+let _sbFirebaseDb = null;
+let _sbSyncPaused = false;
+let _sbPushTimer = null;
 
 function ensureDbSchema() {
   if (!db || typeof db !== 'object') db = cloneDefaultDb();
-  db.settings = Object.assign({}, DEFAULT_DATA.settings, db.settings || {});
-  ['sites', 'teams', 'shops', 'vehVendors', 'purchases', 'vendorPayments', 'suspense', 'accounts', 'mbooks', 'dprs', 'photos', 'reminders']
-    .forEach(k => { if (!Array.isArray(db[k])) db[k] = []; });
-}
-ensureDbSchema();
-
-function esc(str) {
-  return String(str || '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
-}
-
-function t(k) {
-  const l = (db.settings && db.settings.lang) || 'ta';
-  return (I18N[l] && I18N[l][k]) || (I18N.ta && I18N.ta[k]) || k;
-}
-
-function getActiveSite() {
-  ensureDbSchema();
-  return db.sites.find(s => s.id == db.settings.activeSiteId) || db.sites[0] || null;
-}
-
-function showDbToast(msg) {
-  if (!document.body) return;
-  let el = document.getElementById('sb-db-toast');
-  if (!el) {
-    el = document.createElement('div');
-    el.id = 'sb-db-toast';
-    el.style.cssText = 'position:fixed;bottom:76px;left:50%;transform:translateX(-50%);background:#1f2937;color:#fff;border:1px solid #f59e0b;padding:10px 16px;border-radius:10px;font-size:12px;font-weight:700;z-index:10050;max-width:90%;text-align:center;box-shadow:0 6px 20px rgba(0,0,0,0.45);';
-    document.body.appendChild(el);
+  const arrays = ['sites', 'teams', 'purchases', 'vendorPayments', 'shops', 'vehVendors', 'accounts', 'suspense', 'mbooks', 'dprs', 'photos', 'reminders'];
+  arrays.forEach(k => {
+    if (!Array.isArray(db[k])) db[k] = [];
+  });
+  if (!db.settings || typeof db.settings !== 'object') {
+    db.settings = cloneDefaultDb().settings;
   }
-  el.textContent = msg;
-  el.style.display = 'block';
-  clearTimeout(el._timer);
-  el._timer = setTimeout(() => { el.style.display = 'none'; }, 3000);
 }
 
-function saveDb() {
-  ensureDbSchema();
+function getLocalToday() {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+const TODAY = getLocalToday();
+
+function loadDb() {
   try {
-    localStorage.setItem('sitebook_db_v4', JSON.stringify(db));
+    const raw = localStorage.getItem(DB_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      db = Object.assign(cloneDefaultDb(), parsed);
+    }
   } catch (e) {
-    showDbToast(db.settings.lang === 'ta'
-      ? 'Storage நிறைந்துவிட்டது! பழைய போட்டோக்களை நீக்கவும்.'
-      : 'Storage full! Delete old photos.');
+    db = cloneDefaultDb();
   }
-}
-
-/* WebView-Safe Custom Delete Confirmation (Replaces native confirm()) */
-let _pendingDelCtx = null;
-
-function ensureDelModal() {
-  if (!document.body || document.getElementById('sb-del-overlay')) return;
-  const ov = document.createElement('div');
-  ov.id = 'sb-del-overlay';
-  ov.style.cssText = 'display:none;position:fixed;inset:0;background:rgba(0,0,0,0.82);z-index:10020;align-items:center;justify-content:center;padding:16px;';
-  ov.innerHTML = `
-    <div style="background:#181c26;color:#f3f4f6;width:100%;max-width:340px;border:1px solid #ef4444;border-radius:14px;padding:16px;box-sizing:border-box;">
-      <div id="sbDelTitle" style="font-size:15px;font-weight:700;color:#f87171;margin-bottom:8px;">🗑️ நீக்கவா?</div>
-      <div id="sbDelMsg" style="font-size:13px;color:#d1d5db;margin-bottom:14px;"></div>
-      <div style="display:flex;gap:8px;">
-        <button onclick="closeDelModal()" style="flex:1;background:#374151;color:#fff;border:none;border-radius:8px;padding:10px;font-weight:700;">ரத்து</button>
-        <button onclick="confirmDelItemNow()" style="flex:1;background:#dc2626;color:#fff;border:none;border-radius:8px;padding:10px;font-weight:700;">நீக்கு</button>
-      </div>
-    </div>
-  `;
-  document.body.appendChild(ov);
-}
-
-function closeDelModal() {
-  _pendingDelCtx = null;
-  const ov = document.getElementById('sb-del-overlay');
-  if (ov) ov.style.display = 'none';
-}
-
-function executeDelItem(col, id) {
   ensureDbSchema();
-  if (!Array.isArray(db[col])) return false;
-
-  if (col === 'accounts') {
-    const acc = db.accounts.find(a => a.id === id);
-    if (acc && acc.fromSuspense) {
-      showDbToast(db.settings.lang === 'ta'
-        ? 'இதை சஸ்பென்ஸ் கணக்கில் சென்று நீக்கவும்.'
-        : 'Please delete this inside Suspense Passbook.');
-      return false;
-    }
-    if (acc && acc.settleKey) {
-      const parts = acc.settleKey.split('_');
-      const team = db.teams.find(x => x.id == parts[1]);
-      const wkKey = parts.slice(2).join('_');
-      if (team && team.weeks && team.weeks[wkKey]) team.weeks[wkKey].settled = false;
-    }
-    if (acc && acc.vendorPayId) {
-      db.vendorPayments = db.vendorPayments.filter(vp => vp.id !== acc.vendorPayId);
-    }
-    if (acc && acc.purchaseId) {
-      const p = db.purchases.find(x => x.id === acc.purchaseId);
-      if (p) p.payMode = 'credit';
-    }
-  }
-
-  db[col] = db[col].filter(x => x.id !== id);
-
-  if (col === 'sites' && db.settings.activeSiteId == id) {
-    db.settings.activeSiteId = db.sites[0] ? db.sites[0].id : 0;
-  }
-  if (col === 'purchases') {
-    db.accounts = db.accounts.filter(a => a.purchaseId !== id);
-  }
-  if (col === 'teams' && typeof activeTeamId !== 'undefined' && activeTeamId === id && typeof closeTeamDetail === 'function') {
-    closeTeamDetail();
-  }
-
-  saveDb();
-  if (typeof renderAll === 'function') renderAll();
-  return true;
 }
 
-function confirmDelItemNow() {
-  if (!_pendingDelCtx) return closeDelModal();
-  const { col, id } = _pendingDelCtx;
-  closeDelModal();
-  executeDelItem(col, id);
-}
-
-function delItem(col, id) {
+function saveDb(skipCloudPush) {
   ensureDbSchema();
-  if (col === 'accounts') {
-    const acc = db.accounts.find(a => a.id === id);
-    if (acc && acc.fromSuspense) {
-      showDbToast(db.settings.lang === 'ta'
-        ? 'இதை சஸ்பென்ஸ் கணக்கில் சென்று நீக்கவும்.'
-        : 'Please delete this inside Suspense Passbook.');
-      return false;
-    }
+  const nowTs = Date.now();
+  try {
+    localStorage.setItem(DB_STORAGE_KEY, JSON.stringify(db));
+    localStorage.setItem(DB_TS_KEY, String(nowTs));
+  } catch (e) {}
+
+  if (!skipCloudPush && !_sbSyncPaused) {
+    clearTimeout(_sbPushTimer);
+    _sbPushTimer = setTimeout(() => {
+      pushSiteBookCloudNow(false, nowTs);
+    }, 200);
   }
-  ensureDelModal();
-  _pendingDelCtx = { col, id };
-  const isEn = db.settings.lang === 'en';
-  document.getElementById('sbDelTitle').textContent = isEn ? '🗑️ Confirm Delete' : '🗑️ நீக்கவா?';
-  document.getElementById('sbDelMsg').textContent = t('del_confirm');
-  document.getElementById('sb-del-overlay').style.display = 'flex';
-  return false;
 }
+
+function pushSiteBookCloudNow(showFeedback, forcedTs) {
+  try {
+    if (!_sbFirebaseDb) initSiteBookCloudSync();
+    if (!_sbFirebaseDb || (typeof navigator !== 'undefined' && navigator.onLine === false)) {
+      if (showFeedback && typeof toolToast === 'function') {
+        toolToast('இணைய இணைப்பு இல்லை / Offline');
+      }
+      return;
+    }
+    const ts = forcedTs || Date.now();
+    localStorage.setItem(DB_TS_KEY, String(ts));
+    const cleanDb = Object.assign({}, db, { photos: [] });
+    _sbFirebaseDb.ref(SITEBOOK_SYNC_PATH).set({
+      updatedAt: ts,
+      sourceUrl: 'https://gokul-vk.github.io/Sitebook-/',
+      data: cleanDb
+    }).then(() => {
+      if (showFeedback && typeof toolToast === 'function') {
+        toolToast('Cloud Sync முடிந்தது ✓');
+      }
+    }).catch(() => {
+      if (showFeedback && typeof toolToast === 'function') {
+        toolToast('Cloud Sync தோல்வி');
+      }
+    });
+  } catch (e) {}
+}
+
+function initSiteBookCloudSync() {
+  try {
+    if (typeof firebase === 'undefined' || !FIREBASE_DB_URL.startsWith('https://')) return;
+    if (!firebase.apps.length) {
+      firebase.initializeApp({ databaseURL: FIREBASE_DB_URL });
+    }
+    _sbFirebaseDb = firebase.database();
+
+    _sbFirebaseDb.ref(SITEBOOK_SYNC_PATH).on('value', (snap) => {
+      const remote = snap.val();
+      if (!remote || typeof remote !== 'object' || !remote.data) return;
+
+      const localTs = Number(localStorage.getItem(DB_TS_KEY) || 0);
+      const remoteTs = Number(remote.updatedAt || 0);
+
+      if (remoteTs > localTs) {
+        _sbSyncPaused = true;
+        db = Object.assign(cloneDefaultDb(), remote.data);
+        ensureDbSchema();
+        try {
+          localStorage.setItem(DB_STORAGE_KEY, JSON.stringify(db));
+          localStorage.setItem(DB_TS_KEY, String(remoteTs));
+        } catch (e) {}
+
+        if (typeof applyTheme === 'function') applyTheme();
+        if (typeof applyLang === 'function') applyLang();
+        if (typeof renderAll === 'function') renderAll();
+        _sbSyncPaused = false;
+      }
+    });
+  } catch (e) {
+    _sbSyncPaused = false;
+  }
+}
+
+const I18N = {
+  ta: {
+    p_dash: '🏠 முகப்பு',
+    p_sites: '🏗️ சைட்கள்',
+    p_labour: '👷 ஆட்கள் & கூலி',
+    p_mat: '🧱 பொருட்கள் & கடன்',
+    p_acc: '💰 வரவு - செலவு',
+    p_sus: '⏳ சஸ்பென்ஸ்',
+    p_calc: '🧮 கால்குலேட்டர்',
+    p_mbook: '📐 M-Book',
+    p_dpr: '📝 தினசரி அறிக்கை',
+    p_photos: '📷 சைட் போட்டோ',
+    p_rem: '🔔 நினைவூட்டல்',
+    p_pdf: '📊 PDF அறிக்கைகள்',
+    p_theme: '🎨 தீம்கள் & மொழி',
+    p_set: '⚙️ அமைப்புகள் & பேக்கப்',
+    k_in: 'மொத்த வரவு',
+    k_out: 'மொத்த செலவு',
+    k_sus: 'சஸ்பென்ஸ் பாக்கி',
+    k_bal: 'நிகர இருப்பு',
+    lbl_site: 'சைட்',
+    btn_pdf: '📄 PDF அறிக்கை / Print',
+    add_btn: '+ சேர்',
+    no_data: 'தகவல்கள் இல்லை'
+  },
+  en: {
+    p_dash: '🏠 Dashboard',
+    p_sites: '🏗️ Sites',
+    p_labour: '👷 Labour & Wages',
+    p_mat: '🧱 Materials & Credit',
+    p_acc: '💰 Cash In / Out',
+    p_sus: '⏳ Suspense',
+    p_calc: '🧮 Calculators',
+    p_mbook: '📐 M-Book',
+    p_dpr: '📝 Daily Report',
+    p_photos: '📷 Site Photos',
+    p_rem: '🔔 Reminders',
+    p_pdf: '📊 PDF Reports',
+    p_theme: '🎨 Themes & Lang',
+    p_set: '⚙️ Settings & Backup',
+    k_in: 'Total Cash In',
+    k_out: 'Total Cash Out',
+    k_sus: 'Pending Suspense',
+    k_bal: 'Net Balance',
+    lbl_site: 'Site',
+    btn_pdf: '📄 PDF Report / Print',
+    add_btn: '+ Add',
+    no_data: 'No records found'
+  }
+};
+
+function t(key) {
+  const lang = (db && db.settings && db.settings.lang) || 'ta';
+  return (I18N[lang] && I18N[lang][key]) || (I18N.ta && I18N.ta[key]) || key;
+}
+
+function applyLang() {
+  document.querySelectorAll('[data-i18n]').forEach(el => {
+    const k = el.getAttribute('data-i18n');
+    if (k) el.textContent = t(k);
+  });
+}
+
+loadDb();
+initSiteBookCloudSync();
