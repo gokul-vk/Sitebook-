@@ -1,0 +1,119 @@
+/* SiteBook v1.0 - Eye-Care Color Themes & Smooth Animations */
+
+/* 1. Slate Steel (Balanced - Neither too dark nor too bright) */
+body.theme-slate {
+  --bg: #1E293B;
+  --card: #273449;
+  --card-2: #334155;
+  --text: #F1F5F9;
+  --muted: #94A3B8;
+  --gold: #FBBF24;
+  --gold-soft: rgba(251, 191, 36, 0.16);
+  --border: rgba(255, 255, 255, 0.1);
+}
+
+/* 2. Eye-Care Warm (Soft Paper Cream - No White Glare) */
+body.theme-warm {
+  --bg: #EFEAE0;
+  --card: #FAF7F2;
+  --card-2: #E8E1D3;
+  --text: #2C2620;
+  --muted: #6B6155;
+  --gold: #C27803;
+  --gold-soft: rgba(194, 120, 3, 0.14);
+  --border: rgba(44, 38, 32, 0.12);
+}
+
+/* 3. Blueprint Ocean (Civil Engineering Blue) */
+body.theme-ocean {
+  --bg: #0F263D;
+  --card: #163452;
+  --card-2: #1E4469;
+  --text: #EBF4FF;
+  --muted: #8FB3D9;
+  --gold: #F5B400;
+  --gold-soft: rgba(245, 180, 0, 0.16);
+  --border: rgba(143, 179, 217, 0.18);
+}
+
+/* 4. Calm Forest (Eye-Relaxing Emerald) */
+body.theme-forest {
+  --bg: #112621;
+  --card: #18362F;
+  --card-2: #21483F;
+  --text: #ECFDF5;
+  --muted: #86B8A8;
+  --gold: #F5B400;
+  --gold-soft: rgba(245, 180, 0, 0.16);
+  --border: rgba(134, 184, 168, 0.16);
+}
+
+/* Smooth Theme Color Transition */
+body, .topbar, .card, .list-item, .tool-btn, .cash-pill, .bottom-nav, .modal-box, .drawer {
+  transition: background-color 0.28s ease, color 0.28s ease, border-color 0.28s ease;
+}
+
+/* Page Entrance Animation */
+@keyframes pageFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.page.active {
+  animation: pageFadeUp 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Modal Pop Animation */
+@keyframes modalPop {
+  from {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.modal.open .modal-box {
+  animation: modalPop 0.2s ease-out;
+}
+
+/* Tactile Press Feedback (Buttons & Quick Tools) */
+.btn, .tool-btn, .icon-btn, .nav-btn, .hero-banner {
+  transition: transform 0.12s ease, opacity 0.15s ease, background-color 0.25s ease;
+}
+
+.btn:active, .tool-btn:active, .icon-btn:active, .hero-banner:active {
+  transform: scale(0.96);
+}
+
+/* Theme Toast Badge */
+#themeToast {
+  position: fixed;
+  bottom: 78px;
+  left: 50%;
+  transform: translateX(-50%) translateY(12px);
+  background: var(--gold);
+  color: #111827;
+  padding: 6px 14px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 800;
+  z-index: 500;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s ease, transform 0.25s ease;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+}
+
+#themeToast.show {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
