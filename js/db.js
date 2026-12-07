@@ -1,361 +1,498 @@
-/* SiteBook - Database, I18N, WebView-Safe Delete & Zero-Blocking Firebase REST Live Sync */
-const FIREBASE_REST_URL = 'https://sitebook-2895d-default-rtdb.firebaseio.com/sitebook_shared_data/main.json';
-const DB_TS_KEY = 'sitebook_last_updated_at';
+<!DOCTYPE html>
+<html lang="ta">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="SiteBook">
+<title>SiteBook - Construction Site Assistant</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="themes.css">
+</head>
+<body>
 
-function getLocalToday() {
-  const d = new Date();
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${y}-${m}-${day}`;
-}
+<div id="splash">
+  <svg width="90" height="90" viewBox="0 0 108 108">
+    <rect width="108" height="108" rx="22" fill="#161C26" stroke="#F5B400" stroke-width="3"/>
+    <path fill="#FFF" d="M31,73 L31,61 L35,61 L35,73 Z M37,72 L37,54 L43,54 L43,72 Z M45,71 L45,58 L50,58 L50,71 Z M52,70 L52,63 L56,63 L56,70 Z"/>
+    <path fill="#F5B400" d="M33,55 C33,35 45,26 57,26 C69,26 78,36 78,52 L83,55 C85,56 84,60 80,61 L31,61 C28,60 28,56 33,55 Z"/>
+    <path fill="#FFE169" d="M51,26 L61,26 L64,53 L48,53 Z"/>
+    <path fill="#E09600" d="M29,57 C45,54 67,54 83,57 C84,60 81,62 77,62 L32,62 C29,62 28,60 29,57 Z"/>
+    <path fill="#22C55E" d="M26,78 C44,68 65,67 84,68 C67,72 47,75 26,78 Z"/>
+  </svg>
+  <h1 style="color:#fff;margin-top:12px;font-size:22px;">சைட் புக் <span style="color:#F5B400;">SiteBook</span></h1>
+  <p style="color:#9CA3AF;font-size:11px;margin-top:4px;">Plan • Monitor • Build Better</p>
+  <div class="splash-loader"></div>
+  <div class="caution-bar"></div>
+</div>
 
-Object.defineProperty(window, 'TODAY', {
-  get: getLocalToday,
-  configurable: true
-});
+<header class="topbar">
+  <div class="brand">
+    <button class="icon-btn" onclick="openDrawer()">☰</button>
+    <svg width="32" height="32" viewBox="0 0 108 108" style="flex-shrink:0;">
+      <rect width="108" height="108" rx="20" fill="#1E2633" stroke="#F5B400" stroke-width="4"/>
+      <path fill="#FFF" d="M31,73 L31,61 L35,61 L35,73 Z M37,72 L37,54 L43,54 L43,72 Z M45,71 L45,58 L50,58 L50,71 Z M52,70 L52,63 L56,63 L56,70 Z"/>
+      <path fill="#F5B400" d="M33,55 C33,35 45,26 57,26 C69,26 78,36 78,52 L83,55 C85,56 84,60 80,61 L31,61 C28,60 28,56 33,55 Z"/>
+      <path fill="#22C55E" d="M26,78 C44,68 65,67 84,68 C67,72 47,75 26,78 Z"/>
+    </svg>
+    <div>
+      <div class="brand-title" id="appTitle">சைட் புக்</div>
+      <div class="brand-sub">SiteBook v1.0</div>
+    </div>
+  </div>
+  <div class="top-actions">
+    <button class="icon-btn" onclick="toggleLang()" id="langBtn" style="font-size:11px;font-weight:800;color:var(--gold);">EN</button>
+    <button class="icon-btn" onclick="toggleTheme()">🌗</button>
+  </div>
+</header>
 
-const I18N = {
-  ta: {
-    app_title:'சைட் புக்', active_site:'● முதன்மை சைட்', sup_cash:'💼 சூப்பர்வைசர் பண இருப்பு', details:'விபரம் ▸',
-    cash_in:'வரவு', cash_out:'செலவு', balance:'இருப்பு', net:'நிகர இருப்பு', quick_tools:'⚡ விரைவு கருவிகள்',
-    t_calc:'கால்குலேட்டர்', t_mbook:'அளவு புத்தகம்', t_dpr:'Daily Report', t_photo:'சைட் போட்டோ', t_rem:'நினைவூட்டல்', t_pdf:'PDF அறிக்கை',
-    weekly_sal:'💵 வார இறுதி சம்பளம்', nav_home:'முகப்பு', nav_site:'சைட்', nav_labour:'ஆட்கள்', nav_mat:'பொருள்', nav_acc:'கணக்கு',
-    p_sites:'📋 சைட்டுகள்', add_site:'+ புதிய சைட்', edit_site:'✏️ சைட் திருத்தம்', p_labour:'👷 ஆட்கள் குழுக்கள்', add_team:'+ புதிய குழு',
-    p_mat:'🧱 மெட்டீரியல் & வாகனங்கள்', shops:'🏪 கடைகள்', vehicles:'🚜 வாகனங்கள்', all:'அனைத்தும்', by_date:'📅 தேதி தேடு',
-    add_shop:'+ புதிய கடை', add_veh:'+ புதிய வாகனம்', add_btn:'+ சேர்', back_all:'← அனைத்தும்',
-    p_acc:'💰 அக்கவுண்ட்ஸ்', btn_in:'+ வரவு (In)', btn_out:'− செலவு (Out)', today:'இன்று', date_range:'📆 இடைவெளி',
-    p_calc:'🧮 கால்குலேட்டர்கள் (19)', p_mbook:'📏 அளவு புத்தகம்', p_dpr:'📝 தினசரி அறிக்கை', p_photo:'📸 சைட் போட்டோ',
-    p_rem:'🔔 நினைவூட்டல்கள்', add_rem:'+ நினைவூட்டல்', p_pdf:'📊 PDF அறிக்கைகள்', btn_pdf:'📄 PDF அறிக்கை / Print',
-    p_set:'⚙️ அமைப்புகள் & பாதுகாப்பு', sec_title:'🛡️ பாதுகாப்பு & பர்மிஷன்கள்', backup_title:'💾 டேட்டா பேக்கப்',
-    perm_cam:'📷 கேமரா', perm_sto:'🖼️ கேலரி / Storage', app_set:'⚙️ போன் App Settings',
-    save:'💾 சேமி', edit_rates:'✏️ சம்பள ரேட்', lbl_site:'சைட்', lbl_date:'தேதி', lbl_weather:'வானிலை', lbl_lcount:'ஆட்கள் எண்ணிக்கை',
-    lbl_work:'முடிந்த வேலை', lbl_mat:'மெட்டீரியல்', lbl_note:'விபரம் / குறிப்பு', lbl_photo:'போட்டோ', lbl_comp:'கம்பெனி பெயர் (PDF)',
-    lbl_sup:'சூப்பர்வைசர் பெயர் (PDF)', lbl_sname:'சைட் பெயர்', lbl_loc:'இடம்', lbl_bud:'பட்ஜெட் (₹)', lbl_trade:'வேலை பிரிவு',
-    lbl_tname:'மேஸ்திரி / குழு பெயர்', lbl_name:'பெயர்', lbl_item:'பொருள் (23)', lbl_cname:'பொருள் பெயர்', lbl_qual:'குவாலிட்டி',
-    lbl_unit:'அலகு', lbl_veh:'வாகனம்', lbl_mode:'முறை', lbl_qty:'அளவு', lbl_rate:'ரேட் (₹)', lbl_tot:'மொத்தம் (₹)',
-    lbl_pay:'பணம் செலுத்தல்', lbl_cat:'வகை', lbl_amt:'தொகை (₹)', no_data:'பதிவுகள் இல்லை', del_confirm:'இதை நீக்கவா?',
-    credit_due:'கடன் பாக்கி', primary:'முதன்மை', set_primary:'முதன்மையாக்கு', calc_btn:'🧮 கணக்கிடு', add_batch:'+ சேர்',
-    paid:'செட்டில் ✓', bal_short:'பாக்கி', adv_short:'அட்வான்ஸ்', settle_btn:'சம்பளம் செட்டில்', undo_settle:'செட்டில் நீக்கு ↺',
-    cat_comp:'🏢 கம்பெனி வரவு', cat_comp_out:'🏢 கம்பெனி செலவு', cat_site_in:'🏗️ சைட் / ஓனர் வரவு', cat_other_in:'📝 இதர வரவு',
-    cat_site_out:'🏗️ சைட் செலவு', cat_shop:'🏪 கடை பில்', cat_veh:'🚜 வாகன வாடகை', cat_labour:'👷 ஆட்கள் சம்பளம்', cat_other_out:'📝 இதர செலவு',
-    suspense:'⏳ சஸ்பென்ஸ்', export_note:'பாதுகாப்பிற்காக போட்டோக்கள் தவிர்த்து அனைத்து கணக்குகளும் கீழே உள்ளன:'
-  },
-  en: {
-    app_title:'SiteBook', active_site:'● Primary Site', sup_cash:'💼 Supervisor Cash', details:'Details ▸',
-    cash_in:'Cash In', cash_out:'Cash Out', balance:'Balance', net:'Net Balance', quick_tools:'⚡ Quick Tools',
-    t_calc:'Calculators', t_mbook:'M-Book', t_dpr:'Daily Report', t_photo:'Site Photos', t_rem:'Reminders', t_pdf:'PDF Reports',
-    weekly_sal:'💵 Weekly Salary', nav_home:'Home', nav_site:'Sites', nav_labour:'Labour', nav_mat:'Material', nav_acc:'Accounts',
-    p_sites:'📋 Projects / Sites', add_site:'+ Add Site', edit_site:'✏️ Edit Site', p_labour:'👷 Labour Teams', add_team:'+ Add Team',
-    p_mat:'🧱 Materials & Vehicles', shops:'🏪 Shops', vehicles:'🚜 Vehicles', all:'All', by_date:'📅 By Date',
-    add_shop:'+ Add Shop', add_veh:'+ Add Vehicle', add_btn:'+ Add', back_all:'← All',
-    p_acc:'💰 Accounts', btn_in:'+ Cash In', btn_out:'− Cash Out', today:'Today', date_range:'📆 Range',
-    p_calc:'🧮 Calculators (19)', p_mbook:'📏 Measurement Book', p_dpr:'📝 Daily Report', p_photo:'📸 Site Photos',
-    p_rem:'🔔 Reminders', add_rem:'+ Add Reminder', p_pdf:'📊 PDF Reports', btn_pdf:'📄 Generate PDF / Print',
-    p_set:'⚙️ Settings & Security', sec_title:'🛡️ Security & Permissions', backup_title:'💾 Data Backup',
-    perm_cam:'📷 Camera', perm_sto:'🖼️ Gallery / Storage', app_set:'⚙️ Phone App Settings',
-    save:'💾 Save', edit_rates:'✏️ Wage Rates', lbl_site:'Site', lbl_date:'Date', lbl_weather:'Weather', lbl_lcount:'Labour Count',
-    lbl_work:'Work Done', lbl_mat:'Materials', lbl_note:'Description / Note', lbl_photo:'Photo', lbl_comp:'Company Name (PDF)',
-    lbl_sup:'Supervisor Name (PDF)', lbl_sname:'Site Name', lbl_loc:'Location', lbl_bud:'Budget (₹)', lbl_trade:'Work Trade',
-    lbl_tname:'Mestri / Team Name', lbl_name:'Name', lbl_item:'Item (23)', lbl_cname:'Custom Item Name', lbl_qual:'Quality / Grade',
-    lbl_unit:'Unit', lbl_veh:'Vehicle', lbl_mode:'Hire Mode', lbl_qty:'Quantity', lbl_rate:'Rate (₹)', lbl_tot:'Total (₹)',
-    lbl_pay:'Payment Mode', lbl_cat:'Category', lbl_amt:'Amount (₹)', no_data:'No records found', del_confirm:'Delete this item?',
-    credit_due:'Credit Due', primary:'Primary', set_primary:'Set Primary', calc_btn:'🧮 Calculate', add_batch:'+ Add',
-    paid:'Paid ✓', bal_short:'Bal', adv_short:'Adv', settle_btn:'Settle Salary', undo_settle:'Undo Paid ↺',
-    cat_comp:'🏢 Company Cash', cat_comp_out:'🏢 Company Expense', cat_site_in:'🏗️ Site / Owner In', cat_other_in:'📝 Other In',
-    cat_site_out:'🏗️ Site Expense', cat_shop:'🏪 Shop Bill', cat_veh:'🚜 Vehicle Hire', cat_labour:'👷 Labour Salary', cat_other_out:'📝 Other Expense',
-    suspense:'⏳ Suspense', export_note:'All records (excluding photos for safety) are shown below:'
-  }
-};
+<div class="drawer-overlay" id="drawerOverlay" onclick="closeDrawer()"></div>
+<aside class="drawer" id="drawer">
+  <div class="drawer-head">
+    <div class="brand"><div class="brand-title" id="drawerTitle">சைட் புக்</div></div>
+    <button class="icon-btn" onclick="closeDrawer()">✕</button>
+  </div>
+  <div class="drawer-list" id="drawerList"></div>
+</aside>
 
-const TRADES = {
-  masonry: { ta:'கட்டுமான குழு', en:'Masonry Team', roles:[{ta:'மேசன்',en:'Mason',r:1000},{ta:'மமுட்டியாளர்',en:'Male Helper',r:750},{ta:'சிற்றாள்',en:'Female Helper',r:600}] },
-  painter: { ta:'பெயிண்டர் குழு', en:'Painter Team', roles:[{ta:'தலைமை பெயிண்டர்',en:'Head Painter',r:1000},{ta:'உதவி பெயிண்டர்',en:'Helper',r:700}] },
-  carpenter: { ta:'கார்பெண்டர் குழு', en:'Carpenter Team', roles:[{ta:'கார்பெண்டர்',en:'Carpenter',r:1100},{ta:'உதவியாளர்',en:'Helper',r:700}] },
-  tiles: { ta:'டைல்ஸ் & கிரானைட்', en:'Tiles & Granite', roles:[{ta:'டைல்ஸ் மேசன்',en:'Tile Mason',r:1100},{ta:'உதவியாளர்',en:'Helper',r:700}] },
-  electrician: { ta:'எலக்ட்ரீஷியன்', en:'Electrician', roles:[{ta:'எலக்ட்ரீஷியன்',en:'Electrician',r:1000},{ta:'உதவியாளர்',en:'Helper',r:650}] },
-  plumber: { ta:'பிளம்பர்', en:'Plumber', roles:[{ta:'பிளம்பர்',en:'Plumber',r:1000},{ta:'உதவியாளர்',en:'Helper',r:650}] },
-  centering: { ta:'சென்டரிங் குழு', en:'Centering', roles:[{ta:'சென்டரிங்',en:'Centering',r:1000},{ta:'உதவியாளர்',en:'Helper',r:700}] },
-  barbender: { ta:'பார்பெண்டர்', en:'Bar Bender', roles:[{ta:'பார்பெண்டர்',en:'Bar Bender',r:1000},{ta:'உதவியாளர்',en:'Helper',r:700}] },
-  welding: { ta:'வெல்டிங் & கிரில்', en:'Welding', roles:[{ta:'வெல்டர்',en:'Welder',r:1000},{ta:'உதவியாளர்',en:'Helper',r:650}] },
-  pop: { ta:'ஃபால்ஸ் சீலிங் / POP', en:'False Ceiling', roles:[{ta:'டெக்னீஷியன்',en:'Technician',r:1000},{ta:'உதவியாளர்',en:'Helper',r:650}] },
-  waterproof: { ta:'வாட்டர் புரூஃபிங்', en:'Waterproofing', roles:[{ta:'டெக்னீஷியன்',en:'Technician',r:1000},{ta:'உதவியாளர்',en:'Helper',r:650}] },
-  coolie: { ta:'மண்வேலை / கூலி', en:'General Labour', roles:[{ta:'ஆண் கூலி',en:'Male',r:750},{ta:'பெண் கூலி',en:'Female',r:550}] }
-};
+<!-- 1. DASHBOARD -->
+<section id="page-dashboard" class="page active">
+  <div class="hero-banner" onclick="navTo('projects')">
+    <span class="hero-badge" data-i18n="active_site">● முதன்மை சைட்</span>
+    <div style="font-size:16px;font-weight:800;color:#F5B400;" id="heroSiteName"></div>
+    <div style="font-size:11px;color:#CBD5E1;margin-top:2px;" id="heroSiteLoc"></div>
+  </div>
 
-const DAYS_LIST = [
-  {k:'mon', ta:'திங்கள்', en:'Mon'}, {k:'tue', ta:'செவ்வாய்', en:'Tue'},
-  {k:'wed', ta:'புதன்', en:'Wed'}, {k:'thu', ta:'வியாழன்', en:'Thu'},
-  {k:'fri', ta:'வெள்ளி', en:'Fri'}, {k:'sat', ta:'சனி', en:'Sat'}
-];
+  <div class="card" onclick="openCashBreakdown()">
+    <div class="sec-title">
+      <span data-i18n="sup_cash">💼 சூப்பர்வைசர் பண இருப்பு</span>
+      <span class="badge" data-i18n="details">விபரம் ▸</span>
+    </div>
+    <div class="cash-box">
+      <div class="cash-pill"><div class="lbl" data-i18n="cash_in">வரவு</div><div class="val c-green" id="dashIn">₹0</div></div>
+      <div class="cash-pill"><div class="lbl" data-i18n="cash_out">செலவு</div><div class="val c-red" id="dashOut">₹0</div></div>
+      <div class="cash-pill"><div class="lbl" data-i18n="balance">இருப்பு</div><div class="val c-gold" id="dashBal">₹0</div></div>
+    </div>
+  </div>
 
-const DEFAULT_DATA = {
-  settings: { company: '', supervisor: '', lang: 'ta', theme: 'dark', activeSiteId: 0 },
-  sites: [], teams: [], shops: [], vehVendors: [], purchases: [],
-  vendorPayments: [], suspense: [],
-  accounts: [], mbooks: [], dprs: [], photos: [], reminders: []
-};
+  <div class="card">
+    <div class="sec-title"><span data-i18n="quick_tools">⚡ விரைவு கருவிகள்</span></div>
+    <div class="tools-grid">
+      <div class="tool-btn" onclick="navTo('calculators')"><span>🧮</span><b data-i18n="t_calc">கால்குலேட்டர்</b></div>
+      <div class="tool-btn" onclick="navTo('mbook')"><span>📏</span><b data-i18n="t_mbook">அளவு புத்தகம்</b></div>
+      <div class="tool-btn" onclick="navTo('dpr')"><span>📝</span><b data-i18n="t_dpr">Daily Report</b></div>
+      <div class="tool-btn" onclick="navTo('photos')"><span>📸</span><b data-i18n="t_photo">சைட் போட்டோ</b></div>
+      <div class="tool-btn" onclick="navTo('reminders')"><span>🔔</span><b data-i18n="t_rem">நினைவூட்டல்</b></div>
+      <div class="tool-btn" onclick="navTo('reports')"><span>📊</span><b data-i18n="t_pdf">PDF அறிக்கை</b></div>
+    </div>
+  </div>
 
-function cloneDefaultDb() {
-  return JSON.parse(JSON.stringify(DEFAULT_DATA));
-}
+  <div class="card">
+    <div class="sec-title">
+      <span data-i18n="weekly_sal">💵 வார இறுதி சம்பளம்</span>
+      <button class="btn btn-sm" onclick="navTo('labour')" data-i18n="nav_labour">ஆட்கள்</button>
+    </div>
+    <div id="dashSalarySummary"></div>
+  </div>
+</section>
 
-function loadDbSafe() {
-  try {
-    const raw = localStorage.getItem('sitebook_db_v4');
-    if (!raw) return cloneDefaultDb();
-    const parsed = JSON.parse(raw);
-    return parsed && typeof parsed === 'object' ? parsed : cloneDefaultDb();
-  } catch (e) {
-    return cloneDefaultDb();
-  }
-}
+<!-- 2. PROJECTS -->
+<section id="page-projects" class="page">
+  <div class="sec-title">
+    <span data-i18n="p_sites">📋 சைட்டுகள்</span>
+    <button class="btn btn-sm" onclick="openSiteModal(0)" data-i18n="add_site">+ புதிய சைட்</button>
+  </div>
+  <div id="sitesList"></div>
+</section>
 
-let db = loadDbSafe();
-let _sbSyncPaused = false;
-let _sbPushTimer = null;
-let _sbPulling = false;
+<!-- 3. LABOUR -->
+<section id="page-labour" class="page">
+  <div id="labourListView">
+    <div class="sec-title">
+      <span data-i18n="p_labour">👷 ஆட்கள் குழுக்கள்</span>
+      <button class="btn btn-sm" onclick="openModal('modalTeam')" data-i18n="add_team">+ புதிய குழு</button>
+    </div>
+    <div class="cal-bar">
+      <button class="btn btn-sm btn-dark" onclick="changeLabourWeek(-1)">◀</button>
+      <div style="font-weight:700;font-size:12px;" id="labourWeekLabel"></div>
+      <button class="btn btn-sm btn-dark" onclick="changeLabourWeek(1)">▶</button>
+    </div>
+    <div id="teamsList"></div>
+  </div>
+  <div id="labourDetailView" style="display:none;"></div>
+</section>
 
-function ensureDbSchema() {
-  if (!db || typeof db !== 'object') db = cloneDefaultDb();
-  db.settings = Object.assign({}, DEFAULT_DATA.settings, db.settings || {});
-  ['sites', 'teams', 'shops', 'vehVendors', 'purchases', 'vendorPayments', 'suspense', 'accounts', 'mbooks', 'dprs', 'photos', 'reminders']
-    .forEach(k => { if (!Array.isArray(db[k])) db[k] = []; });
-}
-ensureDbSchema();
+<!-- 4. MATERIALS -->
+<section id="page-materials" class="page">
+  <div class="sec-title">
+    <span data-i18n="p_mat">🧱 மெட்டீரியல் & வாகனங்கள்</span>
+    <button class="btn btn-sm" id="addVendorBtn" onclick="openAddVendorModal()">+ புதிய கடை</button>
+  </div>
+  <div class="tabs">
+    <button class="tab-pill active" id="matTabShops" onclick="switchMatTab('shops')" data-i18n="shops">🏪 கடைகள்</button>
+    <button class="tab-pill" id="matTabVeh" onclick="switchMatTab('vehicles')" data-i18n="vehicles">🚜 வாகனங்கள்</button>
+  </div>
+  <div class="tabs">
+    <button class="tab-pill active" onclick="setMatFilter('all', this)" data-i18n="all">அனைத்தும்</button>
+    <button class="tab-pill" onclick="setMatFilter('date', this)" data-i18n="by_date">📅 தேதி தேடு</button>
+  </div>
+  <div id="matDateBox" style="display:none;margin-bottom:8px;">
+    <input type="date" id="matFilterDate" onchange="renderMaterials()">
+  </div>
+  <div id="matContent"></div>
+</section>
 
-function esc(str) {
-  return String(str || '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
-}
+<!-- 5. ACCOUNTS -->
+<section id="page-accounts" class="page">
+  <div class="sec-title"><span data-i18n="p_acc">💰 அக்கவுண்ட்ஸ்</span></div>
+  <div class="row" style="margin-bottom:10px;">
+    <button class="btn btn-green" style="flex:1;" onclick="openAccModal('in', 0)" data-i18n="btn_in">+ வரவு (In)</button>
+    <button class="btn btn-red" style="flex:1;" onclick="openAccModal('out', 0)" data-i18n="btn_out">− செலவு (Out)</button>
+  </div>
+  <div class="tabs">
+    <button class="tab-pill active" onclick="setAccFilter('all', this)" data-i18n="all">அனைத்தும்</button>
+    <button class="tab-pill" onclick="setAccFilter('today', this)" data-i18n="today">இன்று</button>
+    <button class="tab-pill" onclick="setAccFilter('date', this)" data-i18n="by_date">📅 தேதி தேடு</button>
+    <button class="tab-pill" onclick="setAccFilter('range', this)" data-i18n="date_range">📆 இடைவெளி</button>
+  </div>
+  <div id="accDateBox" style="display:none;margin-bottom:8px;" class="card">
+    <input type="date" id="accSpecDate" onchange="renderAccounts()">
+  </div>
+  <div id="accRangeBox" style="display:none;margin-bottom:8px;" class="card">
+    <div class="row">
+      <input type="date" id="accFromDate" onchange="renderAccounts()">
+      <input type="date" id="accToDate" onchange="renderAccounts()">
+    </div>
+  </div>
+  <div id="accSummaryBanner" class="card" style="padding:10px;"></div>
+  <div id="accList"></div>
+</section>
 
-function t(k) {
-  const l = (db.settings && db.settings.lang) || 'ta';
-  return (I18N[l] && I18N[l][k]) || (I18N.ta && I18N.ta[k]) || k;
-}
+<!-- 6. CALCULATORS -->
+<section id="page-calculators" class="page">
+  <div class="sec-title">
+    <span data-i18n="p_calc">🧮 கால்குலேட்டர்கள் (19)</span>
+    <div class="row" style="gap:4px;">
+      <button class="btn btn-sm" id="unitFtBtn" onclick="setCalcUnit('ft')">ft</button>
+      <button class="btn btn-sm btn-dark" id="unitMBtn" onclick="setCalcUnit('m')">m</button>
+    </div>
+  </div>
+  <div id="calcGridWrap"><div class="tools-grid" id="calcGrid"></div></div>
+  <div id="calcWorkWrap" style="display:none;">
+    <button class="btn btn-sm btn-dark" style="margin-bottom:8px;" onclick="closeCalcWork()" data-i18n="back_all">← அனைத்தும்</button>
+    <div class="card" id="calcWorkArea"></div>
+    <div id="calcBatchArea"></div>
+  </div>
+</section>
 
-function getActiveSite() {
-  ensureDbSchema();
-  return db.sites.find(s => s.id == db.settings.activeSiteId) || db.sites[0] || null;
-}
+<!-- 7. M-BOOK -->
+<section id="page-mbook" class="page">
+  <div class="sec-title">
+    <span data-i18n="p_mbook">📏 அளவு புத்தகம்</span>
+    <button class="btn btn-sm" onclick="openMbookModal(0)" data-i18n="add_btn">+ சேர்</button>
+  </div>
+  <div class="card" style="text-align:center;">
+    <div class="cash-box">
+      <div class="cash-pill"><div class="lbl">Sq.ft</div><div class="val c-gold" id="mbSqft">0</div></div>
+      <div class="cash-pill"><div class="lbl">Cu.ft</div><div class="val c-green" id="mbCuft">0</div></div>
+      <div class="cash-pill"><div class="lbl">m³</div><div class="val" style="color:var(--blue);" id="mbCum">0</div></div>
+    </div>
+  </div>
+  <div id="mbookList"></div>
+</section>
 
-function showDbToast(msg) {
-  if (!document.body) return;
-  let el = document.getElementById('sb-db-toast');
-  if (!el) {
-    el = document.createElement('div');
-    el.id = 'sb-db-toast';
-    el.style.cssText = 'position:fixed;bottom:76px;left:50%;transform:translateX(-50%);background:#1f2937;color:#fff;border:1px solid #f59e0b;padding:10px 16px;border-radius:10px;font-size:12px;font-weight:700;z-index:10050;max-width:90%;text-align:center;box-shadow:0 6px 20px rgba(0,0,0,0.45);';
-    document.body.appendChild(el);
-  }
-  el.textContent = msg;
-  el.style.display = 'block';
-  clearTimeout(el._timer);
-  el._timer = setTimeout(() => { el.style.display = 'none'; }, 3000);
-}
+<!-- 8. DPR -->
+<section id="page-dpr" class="page">
+  <div class="sec-title"><span data-i18n="p_dpr">📝 தினசரி அறிக்கை (DPR)</span></div>
+  <div class="card">
+    <label data-i18n="lbl_site">சைட்</label><select id="dprSite"></select>
+    <div class="row">
+      <div style="flex:1;"><label data-i18n="lbl_date">தேதி</label><input type="date" id="dprDate"></div>
+      <div style="flex:1;"><label data-i18n="lbl_weather">வானிலை</label><select id="dprWeather"><option>☀️ Sunny</option><option>⛅ Cloudy</option><option>🌧️ Rainy</option></select></div>
+    </div>
+    <label data-i18n="lbl_lcount">ஆட்கள் எண்ணிக்கை</label><input type="number" id="dprLabour" placeholder="0">
+    <label data-i18n="lbl_work">முடிந்த வேலை</label><textarea id="dprWork" rows="3"></textarea>
+    <label data-i18n="lbl_mat">மெட்டீரியல்</label><input type="text" id="dprMat">
+    <div class="row" style="margin-top:10px;">
+      <button class="btn" style="flex:1;" onclick="saveDpr()" data-i18n="save">💾 சேமி</button>
+      <button class="btn btn-green" style="flex:1;" onclick="shareDpr()">📤 WhatsApp</button>
+    </div>
+  </div>
+  <div id="dprHistory"></div>
+</section>
 
-function saveDb(skipCloudPush) {
-  ensureDbSchema();
-  const nowTs = Date.now();
-  try {
-    localStorage.setItem('sitebook_db_v4', JSON.stringify(db));
-    localStorage.setItem(DB_TS_KEY, String(nowTs));
-  } catch (e) {
-    showDbToast(db.settings.lang === 'ta'
-      ? 'Storage நிறைந்துவிட்டது! பழைய போட்டோக்களை நீக்கவும்.'
-      : 'Storage full! Delete old photos.');
-  }
+<!-- 9. PHOTOS -->
+<section id="page-photos" class="page">
+  <div class="sec-title"><span data-i18n="p_photo">📸 சைட் போட்டோ</span></div>
+  <div class="card">
+    <label data-i18n="lbl_site">சைட்</label><select id="photoSite"></select>
+    <label data-i18n="lbl_note">குறிப்பு</label><input type="text" id="photoNote">
+    <label data-i18n="lbl_photo">போட்டோ</label><input type="file" id="photoInput" accept="image/*" capture="environment" onchange="processSitePhoto(event)">
+  </div>
+  <div id="photosGallery"></div>
+</section>
 
-  if (!skipCloudPush && !_sbSyncPaused) {
-    clearTimeout(_sbPushTimer);
-    _sbPushTimer = setTimeout(() => {
-      pushSiteBookCloudNow(false, nowTs);
-    }, 300);
-  }
-}
+<!-- 10. REMINDERS -->
+<section id="page-reminders" class="page">
+  <div class="sec-title">
+    <span data-i18n="p_rem">🔔 நினைவூட்டல்கள்</span>
+    <button class="btn btn-sm" onclick="openModal('modalRem')" data-i18n="add_btn">+ சேர்</button>
+  </div>
+  <div id="remList"></div>
+</section>
 
-/* ==================== ZERO-BLOCKING FIREBASE REST SYNC ==================== */
-function pushSiteBookCloudNow(showFeedback, forcedTs) {
-  if (typeof fetch !== 'function') return;
-  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-    if (showFeedback) showDbToast(db.settings.lang === 'ta' ? 'இணைய இணைப்பு இல்லை (Offline)' : 'Offline');
-    return;
-  }
-  const ts = forcedTs || Date.now();
-  try { localStorage.setItem(DB_TS_KEY, String(ts)); } catch (e) {}
-  const cleanDb = Object.assign({}, db, { photos: [] });
+<!-- 11. REPORTS -->
+<section id="page-reports" class="page">
+  <div class="sec-title"><span data-i18n="p_pdf">📊 PDF அறிக்கைகள்</span></div>
+  <div class="card">
+    <label>அறிக்கை வகை / Report Type</label>
+    <select id="repType" onchange="onRepTypeChange()">
+      <option value="overall">🌐 ஒட்டுமொத்த கணக்கு (Overall Accounts + Suspense + Due)</option>
+      <option value="site">🏗️ தனி சைட் அறிக்கை (Site-Wise Report)</option>
+      <option value="suspense">⏳ சஸ்பென்ஸ் பாஸ்புக் அறிக்கை (Suspense Report)</option>
+      <option value="credit">🏪 கடை & வண்டி பாக்கி அறிக்கை (Credit Due Report)</option>
+    </select>
 
-  fetch(FIREBASE_REST_URL, {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      updatedAt: ts,
-      sourceUrl: 'https://gokul-vk.github.io/Sitebook-/',
-      data: cleanDb
-    })
-  }).then(res => {
-    if (!res.ok) throw new Error('HTTP ' + res.status);
-    if (showFeedback) showDbToast(db.settings.lang === 'ta' ? 'Cloud-க்கு அனுப்பப்பட்டது ✓' : 'Synced to Cloud ✓');
-  }).catch(() => {
-    if (showFeedback) showDbToast(db.settings.lang === 'ta' ? 'Cloud Sync தோல்வி' : 'Cloud Sync Failed');
-  });
-}
+    <div id="repSiteWrap" style="display:none;margin-top:6px;">
+      <label data-i18n="lbl_site">சைட்</label>
+      <select id="repSite"></select>
+    </div>
 
-function pullSiteBookCloudNow(showFeedback) {
-  if (_sbPulling || typeof fetch !== 'function') return;
-  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-    if (showFeedback) showDbToast(db.settings.lang === 'ta' ? 'இணைய இணைப்பு இல்லை (Offline)' : 'Offline');
-    return;
-  }
-  _sbPulling = true;
-
-  fetch(FIREBASE_REST_URL + '?t=' + Date.now(), { cache: 'no-store' })
-    .then(res => {
-      if (!res.ok) throw new Error('HTTP ' + res.status);
-      return res.json();
-    })
-    .then(remote => {
-      _sbPulling = false;
-      if (!remote || typeof remote !== 'object' || !remote.data) {
-        if (showFeedback) showDbToast(db.settings.lang === 'ta' ? 'Cloud-இல் புதிய டேட்டா இல்லை' : 'No cloud data yet');
-        return;
-      }
-      const localTs = Number(localStorage.getItem(DB_TS_KEY) || 0);
-      const remoteTs = Number(remote.updatedAt || 0);
-
-      if (showFeedback || remoteTs > localTs) {
-        _sbSyncPaused = true;
-        const localPhotos = Array.isArray(db.photos) ? db.photos : [];
-        const localTheme = db.settings && db.settings.theme ? db.settings.theme : 'dark';
-
-        db = Object.assign(cloneDefaultDb(), remote.data);
-        db.settings = Object.assign({}, DEFAULT_DATA.settings, remote.data.settings || {});
-        if (!db.settings.theme) db.settings.theme = localTheme;
-        db.photos = localPhotos;
-        ensureDbSchema();
-
-        try {
-          localStorage.setItem('sitebook_db_v4', JSON.stringify(db));
-          localStorage.setItem(DB_TS_KEY, String(remoteTs));
-        } catch (e) {}
-
-        if (typeof applyTheme === 'function') applyTheme();
-        if (typeof applyLang === 'function') applyLang();
-        if (typeof renderAll === 'function') renderAll();
-        _sbSyncPaused = false;
-
-        if (showFeedback) showDbToast(db.settings.lang === 'ta' ? 'Cloud டேட்டா அப்டேட் ஆனது ✓' : 'Updated from Cloud ✓');
-      }
-    })
-    .catch(() => {
-      _sbPulling = false;
-      if (showFeedback) showDbToast(db.settings.lang === 'ta' ? 'Cloud இணைப்பு தோல்வி' : 'Cloud Fetch Failed');
-    });
-}
-
-// ஆப் திறந்த 1 வினாடிக்குப் பிறகு & ஒவ்வொரு 6 வினாடிக்கும் பின்னணியில் Live Sync
-setTimeout(() => pullSiteBookCloudNow(false), 1200);
-setInterval(() => {
-  if (!document.hidden) pullSiteBookCloudNow(false);
-}, 6000);
-window.addEventListener('online', () => pullSiteBookCloudNow(false));
-document.addEventListener('visibilitychange', () => {
-  if (!document.hidden) pullSiteBookCloudNow(false);
-});
-
-/* WebView-Safe Custom Delete Confirmation */
-let _pendingDelCtx = null;
-
-function ensureDelModal() {
-  if (!document.body || document.getElementById('sb-del-overlay')) return;
-  const ov = document.createElement('div');
-  ov.id = 'sb-del-overlay';
-  ov.style.cssText = 'display:none;position:fixed;inset:0;background:rgba(0,0,0,0.82);z-index:10020;align-items:center;justify-content:center;padding:16px;';
-  ov.innerHTML = `
-    <div style="background:#181c26;color:#f3f4f6;width:100%;max-width:340px;border:1px solid #ef4444;border-radius:14px;padding:16px;box-sizing:border-box;">
-      <div id="sbDelTitle" style="font-size:15px;font-weight:700;color:#f87171;margin-bottom:8px;">🗑️ நீக்கவா?</div>
-      <div id="sbDelMsg" style="font-size:13px;color:#d1d5db;margin-bottom:14px;"></div>
-      <div style="display:flex;gap:8px;">
-        <button onclick="closeDelModal()" style="flex:1;background:#374151;color:#fff;border:none;border-radius:8px;padding:10px;font-weight:700;">ரத்து</button>
-        <button onclick="confirmDelItemNow()" style="flex:1;background:#dc2626;color:#fff;border:none;border-radius:8px;padding:10px;font-weight:700;">நீக்கு</button>
+    <div class="row" style="margin-top:6px;">
+      <div style="flex:1;">
+        <label>தொடக்கத் தேதி (From)</label>
+        <input type="date" id="repFromDate">
+      </div>
+      <div style="flex:1;">
+        <label>இறுதித் தேதி (To)</label>
+        <input type="date" id="repToDate">
       </div>
     </div>
-  `;
-  document.body.appendChild(ov);
-}
 
-function closeDelModal() {
-  _pendingDelCtx = null;
-  const ov = document.getElementById('sb-del-overlay');
-  if (ov) ov.style.display = 'none';
-}
+    <button class="btn btn-block" style="margin-top:12px;" onclick="generatePdfReport()" data-i18n="btn_pdf">📄 PDF அறிக்கை / Print</button>
+  </div>
+</section>
 
-function executeDelItem(col, id) {
-  ensureDbSchema();
-  if (!Array.isArray(db[col])) return false;
+<!-- 12. SETTINGS -->
+<section id="page-settings" class="page">
+  <div class="sec-title"><span data-i18n="p_set">⚙️ அமைப்புகள் & பாதுகாப்பு</span></div>
+  <div class="card">
+    <label data-i18n="lbl_comp">கம்பெனி பெயர் (PDF-க்கு மட்டும்)</label><input id="setCompName">
+    <label data-i18n="lbl_sup">சூப்பர்வைசர் பெயர் (PDF-க்கு மட்டும்)</label><input id="setSupName">
+    <button class="btn btn-block" style="margin-top:10px;" onclick="saveSettings()" data-i18n="save">💾 சேமி</button>
+  </div>
 
-  if (col === 'accounts') {
-    const acc = db.accounts.find(a => a.id === id);
-    if (acc && acc.fromSuspense) {
-      showDbToast(db.settings.lang === 'ta'
-        ? 'இதை சஸ்பென்ஸ் கணக்கில் சென்று நீக்கவும்.'
-        : 'Please delete this inside Suspense Passbook.');
-      return false;
-    }
-    if (acc && acc.settleKey) {
-      const parts = acc.settleKey.split('_');
-      const team = db.teams.find(x => x.id == parts[1]);
-      const wkKey = parts.slice(2).join('_');
-      if (team && team.weeks && team.weeks[wkKey]) team.weeks[wkKey].settled = false;
-    }
-    if (acc && acc.vendorPayId) {
-      db.vendorPayments = db.vendorPayments.filter(vp => vp.id !== acc.vendorPayId);
-    }
-    if (acc && acc.purchaseId) {
-      const p = db.purchases.find(x => x.id === acc.purchaseId);
-      if (p) p.payMode = 'credit';
-    }
-  }
+  <div class="card">
+    <div class="sec-title"><span>☁️ Cloud Account &amp; Live Sync</span></div>
+    <div id="authLoggedOut">
+      <label>Email</label>
+      <input type="email" id="authEmail" placeholder="name@gmail.com">
+      <label>Password (குறைந்தது 6 எழுத்துகள்)</label>
+      <input type="password" id="authPass" placeholder="••••••">
+      <div class="row" style="margin-top:8px;">
+        <button class="btn btn-green" style="flex:1;" onclick="sbAuthAction('login')">🔑 Login</button>
+        <button class="btn btn-dark" style="flex:1;" onclick="sbAuthAction('signup')">📝 புதிய கணக்கு</button>
+      </div>
+    </div>
+    <div id="authLoggedIn" style="display:none;">
+      <div style="font-size:12px;margin-bottom:8px;">உள்நுழைந்த கணக்கு: <b id="authUserEmail" class="c-gold"></b></div>
+      <div class="row">
+        <button class="btn btn-green" style="flex:1;" onclick="pushSiteBookCloudNow(true)">⬆️ Sync செய்</button>
+        <button class="btn btn-red" style="flex:1;" onclick="sbLogout()">🚪 Logout</button>
+      </div>
+    </div>
+  </div>
 
-  db[col] = db[col].filter(x => x.id !== id);
+  <div class="card">
+    <div class="sec-title"><span data-i18n="sec_title">🛡️ பாதுகாப்பு & பர்மிஷன்கள்</span></div>
+    <div class="list-item row-between">
+      <span>🔒 Privacy Screen Shield</span>
+      <button class="btn btn-sm" id="shieldBtn" onclick="toggleShield()">ON/OFF</button>
+    </div>
+    <div class="list-item row-between"><span data-i18n="perm_cam">📷 கேமரா</span><button class="btn btn-sm btn-dark" id="perm-camera" onclick="reqPerm('camera')">Allow</button></div>
+    <div class="list-item row-between"><span data-i18n="perm_sto">🖼️ கேலரி / Storage</span><button class="btn btn-sm btn-dark" id="perm-storage" onclick="reqPerm('storage')">Allow</button></div>
+    <button class="btn btn-dark btn-block" style="margin-top:6px;" onclick="if(window.AndroidBridge) AndroidBridge.openAppSettings()" data-i18n="app_set">⚙️ போன் App Settings</button>
+  </div>
 
-  if (col === 'sites' && db.settings.activeSiteId == id) {
-    db.settings.activeSiteId = db.sites[0] ? db.sites[0].id : 0;
-  }
-  if (col === 'purchases') {
-    db.accounts = db.accounts.filter(a => a.purchaseId !== id);
-  }
-  if (col === 'teams' && typeof activeTeamId !== 'undefined' && activeTeamId === id && typeof closeTeamDetail === 'function') {
-    closeTeamDetail();
-  }
+  <div class="card">
+    <div class="sec-title"><span data-i18n="backup_title">💾 டேட்டா பேக்கப் (JSON Backup)</span></div>
+    <div class="row">
+      <button class="btn btn-green" style="flex:1;" onclick="exportBackup()">📤 Export</button>
+      <button class="btn btn-dark" style="flex:1;" onclick="startFileRestore()">📥 Restore</button>
+    </div>
+  </div>
 
-  saveDb();
-  if (typeof renderAll === 'function') renderAll();
-  return true;
-}
+  <div class="card">
+    <div class="sec-title"><span>ℹ️ உதவி & விபரம் (Help & About)</span></div>
+    <div class="list-item row-between" onclick="contactEmail()" style="cursor:pointer;">
+      <span>📧 Email Support & Bug Report</span>
+      <span class="badge">Send ▸</span>
+    </div>
+    <div class="list-item row-between" onclick="rateApp()" style="cursor:pointer;">
+      <span>⭐ Rate Us on Play Store</span>
+      <span class="badge">Rate ▸</span>
+    </div>
+    <div class="list-item row-between" onclick="openModal('modalPrivacy')" style="cursor:pointer;">
+      <span>📄 Privacy Policy & About</span>
+      <span class="badge">v1.0 ▸</span>
+    </div>
+  </div>
+</section>
 
-function confirmDelItemNow() {
-  if (!_pendingDelCtx) return closeDelModal();
-  const { col, id } = _pendingDelCtx;
-  closeDelModal();
-  executeDelItem(col, id);
-}
+<!-- BOTTOM NAV -->
+<nav class="bottom-nav">
+  <button class="nav-btn active" id="bn-dashboard" onclick="navTo('dashboard')"><span class="ico">🏠</span><span data-i18n="nav_home">முகப்பு</span></button>
+  <button class="nav-btn" id="bn-projects" onclick="navTo('projects')"><span class="ico">📋</span><span data-i18n="nav_site">சைட்</span></button>
+  <button class="nav-btn" id="bn-labour" onclick="navTo('labour')"><span class="ico">👷</span><span data-i18n="nav_labour">ஆட்கள்</span></button>
+  <button class="nav-btn" id="bn-materials" onclick="navTo('materials')"><span class="ico">🧱</span><span data-i18n="nav_mat">பொருள்</span></button>
+  <button class="nav-btn" id="bn-accounts" onclick="navTo('accounts')"><span class="ico">💰</span><span data-i18n="nav_acc">கணக்கு</span></button>
+</nav>
 
-function delItem(col, id) {
-  ensureDbSchema();
-  if (col === 'accounts') {
-    const acc = db.accounts.find(a => a.id === id);
-    if (acc && acc.fromSuspense) {
-      showDbToast(db.settings.lang === 'ta'
-        ? 'இதை சஸ்பென்ஸ் கணக்கில் சென்று நீக்கவும்.'
-        : 'Please delete this inside Suspense Passbook.');
-      return false;
-    }
-  }
-  ensureDelModal();
-  _pendingDelCtx = { col, id };
-  const isEn = db.settings.lang === 'en';
-  document.getElementById('sbDelTitle').textContent = isEn ? '🗑️ Confirm Delete' : '🗑️ நீக்கவா?';
-  document.getElementById('sbDelMsg').textContent = t('del_confirm');
-  document.getElementById('sb-del-overlay').style.display = 'flex';
-  return false;
-}
+<!-- MODALS -->
+<div class="modal" id="modalSite"><div class="modal-box">
+  <div class="sec-title"><span id="siteModalTitle"></span><button class="icon-btn" onclick="closeModals()">✕</button></div>
+  <input type="hidden" id="editSiteId" value="0">
+  <label data-i18n="lbl_sname">சைட் பெயர்</label><input id="newSiteName">
+  <label data-i18n="lbl_loc">இடம்</label><input id="newSiteLoc">
+  <label data-i18n="lbl_bud">பட்ஜெட் (₹)</label><input type="number" step="any" id="newSiteBudget">
+  <button class="btn btn-block" style="margin-top:10px;" onclick="saveSite()" data-i18n="save">💾 சேமி</button>
+</div></div>
+
+<div class="modal" id="modalSiteDetail"><div class="modal-box">
+  <div class="sec-title"><span id="siteDetailTitle"></span><button class="icon-btn" onclick="closeModals()">✕</button></div>
+  <div id="siteDetailBody"></div>
+</div></div>
+
+<div class="modal" id="modalTeam"><div class="modal-box">
+  <div class="sec-title"><span data-i18n="add_team">+ புதிய குழு</span><button class="icon-btn" onclick="closeModals()">✕</button></div>
+  <label data-i18n="lbl_trade">வேலை பிரிவு</label><select id="newTeamTrade"></select>
+  <label data-i18n="lbl_tname">மேஸ்திரி / குழு பெயர்</label><input id="newTeamName">
+  <button class="btn btn-block" style="margin-top:10px;" onclick="addTeam()" data-i18n="save">💾 சேமி</button>
+</div></div>
+
+<div class="modal" id="modalDayAtt"><div class="modal-box">
+  <div class="sec-title"><span id="dayAttTitle"></span><button class="icon-btn" onclick="closeModals()">✕</button></div>
+  <input type="hidden" id="attTeamId"><input type="hidden" id="attDayKey">
+  <div id="dayAttInputs"></div>
+  <button class="btn btn-block" style="margin-top:10px;" onclick="saveDayAtt()" data-i18n="save">💾 சேமி</button>
+</div></div>
+
+<div class="modal" id="modalTeamRates"><div class="modal-box">
+  <div class="sec-title"><span data-i18n="edit_rates">✏️ சம்பள ரேட்</span><button class="icon-btn" onclick="closeModals()">✕</button></div>
+  <input type="hidden" id="rateTeamId"><div id="rateTeamInputs"></div>
+  <button class="btn btn-block" style="margin-top:10px;" onclick="saveTeamRates()" data-i18n="save">💾 சேமி</button>
+</div></div>
+
+<div class="modal" id="modalVendor"><div class="modal-box">
+  <div class="sec-title"><span id="vendorModalTitle"></span><button class="icon-btn" onclick="closeModals()">✕</button></div>
+  <label data-i18n="lbl_name">பெயர்</label><input id="newVendorName">
+  <button class="btn btn-block" style="margin-top:10px;" onclick="saveVendor()" data-i18n="save">💾 சேமி</button>
+</div></div>
+
+<div class="modal" id="modalMatBuy"><div class="modal-box">
+  <div class="sec-title"><span id="matBuyTitle"></span><button class="icon-btn" onclick="closeModals()">✕</button></div>
+  <input type="hidden" id="editPurchaseId" value="0">
+  <input type="hidden" id="matBuyVendorId"><input type="hidden" id="matBuyType">
+  <label data-i18n="lbl_site">சைட்</label><select id="matBuySite"></select>
+  <label data-i18n="lbl_date">தேதி</label><input type="date" id="matBuyDate">
+  <div id="matShopFields">
+    <label data-i18n="lbl_item">பொருள் (23)</label><select id="matItemSelect" onchange="onMatItemChange()"></select>
+    <div id="matCustomWrap" style="display:none;"><label data-i18n="lbl_cname">பொருள் பெயர்</label><input id="matCustomName"></div>
+    <div class="row">
+      <div style="flex:1;"><label data-i18n="lbl_qual">குவாலிட்டி</label><select id="matQuality"></select></div>
+      <div style="flex:1;"><label data-i18n="lbl_unit">அலகு</label><select id="matUnit"></select></div>
+    </div>
+  </div>
+  <div id="matVehFields" style="display:none;">
+    <label data-i18n="lbl_veh">வாகனம்</label><select id="vehSelect" onchange="onVehChange()"></select>
+    <label data-i18n="lbl_mode">முறை</label><select id="vehMode"></select>
+  </div>
+  <div class="row">
+    <div style="flex:1;"><label data-i18n="lbl_qty">அளவு</label><input type="number" step="any" id="matQty" value="1" oninput="calcMatTotal()"></div>
+    <div style="flex:1;"><label data-i18n="lbl_rate">ரேட் (₹)</label><input type="number" step="any" id="matRate" value="0" oninput="calcMatTotal()"></div>
+  </div>
+  <label data-i18n="lbl_tot">மொத்தம் (₹)</label><input type="number" step="any" id="matTotal" value="0">
+  <label data-i18n="lbl_pay">பணம் செலுத்தல்</label><select id="matPayMode"><option value="cash">Cash / கைக்காசு</option><option value="credit">Credit / கடன்</option></select>
+  <button class="btn btn-block" style="margin-top:10px;" onclick="saveMatPurchase()" data-i18n="save">💾 சேமி</button>
+</div></div>
+
+<div class="modal" id="modalAcc"><div class="modal-box">
+  <div class="sec-title"><span id="accModalTitle"></span><button class="icon-btn" onclick="closeModals()">✕</button></div>
+  <input type="hidden" id="editAccId" value="0"><input type="hidden" id="accType">
+  <label data-i18n="lbl_date">தேதி</label><input type="date" id="accDate">
+  <label data-i18n="lbl_cat">வகை</label><select id="accSource" onchange="onAccSourceChange()"></select>
+  <div id="accSiteWrap"><label data-i18n="lbl_site">சைட்</label><select id="accSite"></select></div>
+  <label data-i18n="lbl_note">விபரம்</label><input id="accNote">
+  <label data-i18n="lbl_amt">தொகை (₹)</label><input type="number" step="any" id="accAmt">
+  <button class="btn btn-block" style="margin-top:10px;" onclick="saveAccount()" data-i18n="save">💾 சேமி</button>
+</div></div>
+
+<div class="modal" id="modalMbook"><div class="modal-box">
+  <div class="sec-title"><span id="mbModalTitle"></span><button class="icon-btn" onclick="closeModals()">✕</button></div>
+  <input type="hidden" id="editMbId" value="0">
+  <label data-i18n="lbl_note">விபரம்</label><input id="mbDesc">
+  <label data-i18n="lbl_unit">அலகு</label><select id="mbUnit"><option value="ft">Feet (ft)</option><option value="m">Meter (m)</option></select>
+  <div class="row">
+    <div style="flex:1;"><label>L</label><input type="number" step="any" id="mbL" value="10"></div>
+    <div style="flex:1;"><label>W</label><input type="number" step="any" id="mbW" value="10"></div>
+    <div style="flex:1;"><label>H</label><input type="number" step="any" id="mbH" value="0.5"></div>
+  </div>
+  <button class="btn btn-block" style="margin-top:10px;" onclick="saveMbook()" data-i18n="save">💾 சேமி</button>
+</div></div>
+
+<div class="modal" id="modalRem"><div class="modal-box">
+  <div class="sec-title"><span data-i18n="add_rem">+ நினைவூட்டல்</span><button class="icon-btn" onclick="closeModals()">✕</button></div>
+  <label data-i18n="lbl_note">விபரம்</label><input id="remText">
+  <label data-i18n="lbl_date">தேதி</label><input type="date" id="remDate">
+  <button class="btn btn-block" style="margin-top:10px;" onclick="addRem()" data-i18n="save">💾 சேமி</button>
+</div></div>
+
+<div class="modal" id="modalCashBreak"><div class="modal-box">
+  <div class="sec-title"><span data-i18n="sup_cash">💼 பண இருப்பு விபரம்</span><button class="icon-btn" onclick="closeModals()">✕</button></div>
+  <div id="cashBreakBody"></div>
+</div></div>
+
+<div class="modal" id="modalExport"><div class="modal-box">
+  <div class="sec-title"><span>📤 Export JSON Backup</span><button class="icon-btn" onclick="closeModals()">✕</button></div>
+  <p style="font-size:11px;color:var(--muted);margin-bottom:6px;" data-i18n="export_note">பாதுகாப்பிற்காக போட்டோக்கள் தவிர்த்து அனைத்து கணக்குகளும் கீழே உள்ளன:</p>
+  <textarea id="exportText" rows="6" readonly></textarea>
+  <button class="btn btn-green btn-block" style="margin-top:8px;" onclick="copyExportText()">📋 Copy / Share Backup</button>
+</div></div>
+
+<div class="modal" id="modalRestore"><div class="modal-box">
+  <div class="sec-title"><span>📥 Restore JSON Backup</span><button class="icon-btn" onclick="closeModals()">✕</button></div>
+  <textarea id="restoreText" rows="5"></textarea>
+  <button class="btn btn-green btn-block" style="margin-top:10px;" onclick="importBackup()">Restore</button>
+</div></div>
+
+<div class="modal" id="modalPrivacy"><div class="modal-box">
+  <div class="sec-title"><span>📄 Privacy Policy & About</span><button class="icon-btn" onclick="closeModals()">✕</button></div>
+  <div style="font-size:12px;line-height:1.6;color:var(--text);">
+    <p><b>SiteBook v1.0</b> — Construction Site Assistant with Live Cloud Sync.</p>
+    <p style="margin-top:8px;color:var(--gold);"><b>Support:</b> shreeinfotechgo@gmail.com</p>
+  </div>
+</div></div>
+<div id="printArea"></div>
+
+<!-- Fail-Safe Splash Auto-Hide -->
+<script>
+setTimeout(function() {
+  var sp = document.getElementById('splash');
+  if (sp) sp.classList.add('hide');
+}, 1000);
+</script>
+
+<script src="js/db.js"></script>
+<script src="js/main.js"></script>
+<script src="js/suspense.js"></script>
+<script src="js/accounts.js"></script>
+<script src="js/labour.js"></script>
+<script src="js/materials.js"></script>
+<script src="js/calculators.js"></script>
+<script src="js/themes.js"></script>
+<script src="js/tools.js"></script>
+<script src="js/tour.js"></script>
+<script src="js/keyboard-fix.js"></script>
+</body>
+</html>
