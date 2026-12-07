@@ -284,11 +284,15 @@
   </div>
 
   <div class="card">
-    <div class="sec-title"><span data-i18n="sec_title">🛡️ பாதுகாப்பு & பர்மிஷன்கள்</span></div>
-    <div class="list-item row-between">
-      <div><b>🔥 Offline Firewall</b><div style="font-size:10px;color:var(--green);">100% Offline Protection</div></div>
-      <span class="badge badge-green">ACTIVE ✓</span>
+    <div class="sec-title"><span>☁️ Live Cloud Sync (Firebase)</span></div>
+    <div class="row">
+      <button class="btn btn-green" style="flex:1;" onclick="pushSiteBookCloudNow(true)">⬆️ Cloud-க்கு அனுப்பு</button>
+      <button class="btn btn-dark" style="flex:1;" onclick="pullSiteBookCloudNow(true)">⬇️ Cloud-இலிருந்து எடு</button>
     </div>
+  </div>
+
+  <div class="card">
+    <div class="sec-title"><span data-i18n="sec_title">🛡️ பாதுகாப்பு & பர்மிஷன்கள்</span></div>
     <div class="list-item row-between">
       <span>🔒 Privacy Screen Shield</span>
       <button class="btn btn-sm" id="shieldBtn" onclick="toggleShield()">ON/OFF</button>
@@ -452,18 +456,19 @@
 <div class="modal" id="modalPrivacy"><div class="modal-box">
   <div class="sec-title"><span>📄 Privacy Policy & About</span><button class="icon-btn" onclick="closeModals()">✕</button></div>
   <div style="font-size:12px;line-height:1.6;color:var(--text);">
-    <p><b>SiteBook v1.0</b> — 100% Offline Construction Site Assistant.</p>
-    <p style="margin-top:8px;"><b>1. No Data Collection:</b> This app works completely offline. All your site records, accounts, labour attendance, and photos are stored locally on your own device only.</p>
-    <p style="margin-top:6px;"><b>2. Permissions:</b> Camera and Storage permissions are used solely to capture and attach site photos locally. No data is sent to any external server.</p>
-    <p style="margin-top:6px;"><b>3. Backup:</b> You have full control over your data using local JSON Backup & Restore.</p>
+    <p><b>SiteBook v1.0</b> — Construction Site Assistant with Live Cloud Sync.</p>
     <p style="margin-top:8px;color:var(--gold);"><b>Support:</b> shreeinfotechgo@gmail.com</p>
   </div>
 </div></div>
 <div id="printArea"></div>
 
-<!-- Firebase Realtime Database SDK -->
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<!-- Fail-Safe Splash Auto-Hide (எந்தப் பிழை வந்தாலும் 1 வினாடியில் ஆப் திறக்கும்) -->
+<script>
+setTimeout(function() {
+  var sp = document.getElementById('splash');
+  if (sp) sp.classList.add('hide');
+}, 1000);
+</script>
 
 <script src="js/db.js"></script>
 <script src="js/main.js"></script>
