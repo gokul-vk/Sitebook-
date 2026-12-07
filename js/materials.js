@@ -1,4 +1,4 @@
-/* SiteBook - Standalone Bug-Free Materials & Vehicles Module (With Credit Settlement & Accounts Sync) */
+/* SiteBook - Final Bug-Free Materials & Vehicles Module (Completed Site Safe + ₹0 Validation + TA/EN) */
 const MAT_ITEMS = [
   { n: 'சிமெண்ட் / Cement', q: ['OPC 53', 'PPC', 'OPC 43', 'White'], u: ['Bags', 'Ton'] },
   { n: 'TMT கம்பி / Steel', q: ['Fe 550D', 'Fe 500D', 'Binding Wire'], u: ['Kg', 'Ton', 'Nos'] },
@@ -38,7 +38,7 @@ const VEHICLES = [
 
 let matTab = 'shops', matFilter = 'all';
 let _matLastUid = 0;
-let _matSettleCtx = null; // { type, vendorId, vendorName, due }
+let _matSettleCtx = null;
 let _matDelKey = null;
 let _matDelTimer = null;
 const _matExpandedVendorPay = {};
@@ -61,7 +61,12 @@ function matEsc(str) {
 }
 
 function matToday() {
+  if (typeof getLocalToday === 'function') return getLocalToday();
   return typeof TODAY !== 'undefined' && TODAY ? TODAY : new Date().toISOString().split('T')[0];
+}
+
+function isMatEn() {
+  return !!(typeof db !== 'undefined' && db.settings && db.settings.lang === 'en');
 }
 
 function ensureMatDb() {
@@ -73,6 +78,21 @@ function ensureMatDb() {
   if (!Array.isArray(db.accounts)) db.accounts = [];
   if (!Array.isArray(db.sites)) db.sites = [];
   return true;
+}
+
+function ensureMatSiteOption(sel, siteId) {
+  if (!sel || !siteId) return;
+  const exists = Array.from(sel.options).some(o => String(o.value) === String(siteId));
+  if (!exists) {
+    const s = (db.sites || []).find(x => String(x.id) === String(siteId));
+    if (s) {
+      const opt = document.createElement('option');
+      opt.value = s.id;
+      opt.textContent = s.name + (s.completed ? ' (✓)' : '');
+      opt.setAttribute('data-temp-site', '1');
+      sel.appendChild(opt);
+    }
+  }
 }
 
 function initMatPayUI() {
@@ -126,10 +146,10 @@ function initMatPayUI() {
       <select id="sbMatPaySite" class="sb-mat-inp"></select>
       <input id="sbMatPayNote" type="text" class="sb-mat-inp" placeholder="குறிப்பு (உதா: பாக்கி செட்டில் / GPay)">
       <div id="sbMatPayErr" class="sb-mat-err"></div>
-      <div style="font-size:11px;color:#9ca3af;margin-bottom:8px;">இந்தத் தொகை பாக்கியிலிருந்து குறைந்து, மெயின் அக்கவுண்ட்ஸில் தானாகச் செலவாகப் பதிவாகும்.</div>
+      <div id="sbMatPayInfo" style="font-size:11px;color:#9ca3af;margin-bottom:8px;"></div>
       <div style="display:flex;gap:8px;">
-        <button onclick="closeVendorSettleModal()" style="flex:1;background:#374151;color:#fff;border:none;border-radius:8px;padding:10px;font-weight:700;">ரத்து</button>
-        <button onclick="saveVendorSettle()" style="flex:1;background:#10b981;color:#052e16;border:none;border-radius:8px;padding:10px;font-weight:700;">செட்டில் செய் ✓</button>
+        <button id="sbMatPayCancel" onclick="closeVendorSettleModal()" style="flex:1;background:#374151;color:#fff;border:none;border-radius:8px;padding:10px;font-weight:700;">ரத்து</button>
+        <button id="sbMatPayOk" onclick="saveVendorSettle()" style="flex:1;background:#10b981;color:#052e16;border:none;border-radius:8px;padding:10px;font-weight:700;">செட்டில் செய் ✓</button>
       </div>
     </div>
   `;
@@ -209,6 +229,13 @@ function openMatBuy(type, vendorId, editId = 0) {
   const oldP = editId ? db.purchases.find(x => x.id === editId) : null;
   const vendorName = (list.find(x => x.id === vendorId) || {}).name || (oldP ? oldP.vendorName : 'Vendor');
 
+  const siteSel = document.getElementById('matBuySite');
+  if (siteSel) {
+    Array.from(siteSel.querySelectorAll('option[data-temp-site="1"]')).forEach(o => o.remove());
+  }
+  const totEl = document.getElementById('matTotal');
+  if (totEl) totEl.style.borderColor = '';
+
   document.getElementById('editPurchaseId').value = editId;
   document.getElementById('matBuyType').value = type;
   document.getElementById('matBuyVendorId').value = vendorId;
@@ -218,7 +245,10 @@ function openMatBuy(type, vendorId, editId = 0) {
   document.getElementById('matCustomName').value = '';
 
   if (oldP) {
-    document.getElementById('matBuySite').value = oldP.siteId;
+    if (siteSel && oldP.siteId) {
+      ensureMatSiteOption(siteSel, oldP.siteId);
+      siteSel.value = oldP.siteId;
+    }
     document.getElementById('matBuyDate').value = oldP.date || matToday();
     document.getElementById('matQty').value = oldP.qty;
     document.getElementById('matRate').value = oldP.rate;
@@ -240,6 +270,8 @@ function openMatBuy(type, vendorId, editId = 0) {
     document.getElementById('matQty').value = 1;
     document.getElementById('matRate').value = 0;
     document.getElementById('matTotal').value = 0;
+    const act = typeof getActiveSite === 'function' ? getActiveSite() : null;
+    if (siteSel && act) siteSel.value = act.id;
   }
   openModal('modalMatBuy');
 }
@@ -256,8 +288,20 @@ function saveMatPurchase() {
   const date = document.getElementById('matBuyDate').value || matToday();
   const qty = matRound2(document.getElementById('matQty').value) || 1;
   const rate = matRound2(document.getElementById('matRate').value);
-  const rawTotal = Number(document.getElementById('matTotal').value);
+  const totEl = document.getElementById('matTotal');
+  const rawTotal = Number(totEl.value);
   const total = matRound2(rawTotal > 0 ? rawTotal : (qty * rate));
+
+  if (!total || total <= 0) {
+    totEl.style.borderColor = '#ef4444';
+    totEl.focus();
+    if (typeof showDbToast === 'function') {
+      showDbToast(isMatEn() ? 'Enter a valid rate or total amount.' : 'சரியான ரேட் அல்லது மொத்தத் தொகையை உள்ளிடவும்.');
+    }
+    return;
+  }
+  totEl.style.borderColor = '';
+
   const payMode = document.getElementById('matPayMode').value;
 
   let item = '', unit = '', extra = {};
@@ -317,20 +361,31 @@ function openVendorSettleModal(type, vendorId) {
   const v = list.find(x => x.id === vendorId);
   if (!v) return;
   const due = getVendorCreditDue(type, vendorId);
+  const en = isMatEn();
 
   _matSettleCtx = { type, vendorId, vendorName: v.name, due };
   showMatPayErr('');
 
-  document.getElementById('sbMatPayTitle').textContent = `💸 ${v.name} — பாக்கி செட்டில்`;
+  document.getElementById('sbMatPayTitle').textContent = en ? `💸 ${v.name} — Settle Due` : `💸 ${v.name} — பாக்கி செட்டில்`;
   document.getElementById('sbMatPayQuick').innerHTML = due > 0
-    ? `<span class="sb-mat-chip" onclick="document.getElementById('sbMatPayAmt').value=${due}">⚡ முழு பாக்கி: ₹${due.toLocaleString('en-IN')}</span>`
+    ? `<span class="sb-mat-chip" onclick="document.getElementById('sbMatPayAmt').value=${due}">⚡ ${en ? 'Full Due' : 'முழு பாக்கி'}: ₹${due.toLocaleString('en-IN')}</span>`
     : '';
+  document.getElementById('sbMatPayAmt').placeholder = en ? 'Settle Amount ₹' : 'செட்டில் தொகை ₹';
   document.getElementById('sbMatPayAmt').value = due > 0 ? due : '';
   document.getElementById('sbMatPayDate').value = matToday();
+  document.getElementById('sbMatPayNote').placeholder = en ? 'Note (e.g., Due Paid / GPay)' : 'குறிப்பு (உதா: பாக்கி செட்டில் / GPay)';
   document.getElementById('sbMatPayNote').value = '';
+  document.getElementById('sbMatPayInfo').textContent = en
+    ? 'This amount reduces credit due and auto-adds an expense in Accounts.'
+    : 'இந்தத் தொகை பாக்கியிலிருந்து குறைந்து, மெயின் அக்கவுண்ட்ஸில் தானாகச் செலவாகப் பதிவாகும்.';
+  document.getElementById('sbMatPayCancel').textContent = en ? 'Cancel' : 'ரத்து';
+  document.getElementById('sbMatPayOk').textContent = en ? 'Settle ✓' : 'செட்டில் செய் ✓';
 
-  const siteOpts = (db.sites || []).map(s => `<option value="${s.id}">${matEsc(s.name)}</option>`).join('');
-  document.getElementById('sbMatPaySite').innerHTML = `<option value="0">பொது / சைட் இல்லை</option>` + siteOpts;
+  const activeSites = (db.sites || []).filter(s => !s.completed);
+  const compSites = (db.sites || []).filter(s => !!s.completed);
+  const siteOpts = [...activeSites, ...compSites]
+    .map(s => `<option value="${s.id}">${matEsc(s.name)}${s.completed ? ' (✓)' : ''}</option>`).join('');
+  document.getElementById('sbMatPaySite').innerHTML = `<option value="0">${en ? 'General / No Site' : 'பொது / சைட் இல்லை'}</option>` + siteOpts;
 
   document.getElementById('sb-mat-pay-overlay').classList.add('open');
 }
@@ -343,13 +398,14 @@ function closeVendorSettleModal() {
 
 function saveVendorSettle() {
   if (!_matSettleCtx || !ensureMatDb()) return;
+  const en = isMatEn();
   const amt = matRound2(document.getElementById('sbMatPayAmt').value);
-  if (!amt || amt <= 0) return showMatPayErr('சரியான செட்டில் தொகையை உள்ளிடவும்.');
+  if (!amt || amt <= 0) return showMatPayErr(en ? 'Enter a valid settle amount.' : 'சரியான செட்டில் தொகையை உள்ளிடவும்.');
   showMatPayErr('');
 
   const date = document.getElementById('sbMatPayDate').value || matToday();
   const siteId = Number(document.getElementById('sbMatPaySite').value) || 0;
-  const note = document.getElementById('sbMatPayNote').value.trim() || 'பாக்கி செட்டில்';
+  const note = document.getElementById('sbMatPayNote').value.trim() || (en ? 'Due Settled' : 'பாக்கி செட்டில்');
 
   const payId = matUid();
   const accId = matUid();
@@ -432,6 +488,7 @@ function delMatPurchase(pId) {
 
 function renderMaterials() {
   if (!ensureMatDb()) return;
+  const en = isMatEn();
   document.getElementById('addVendorBtn').textContent = matTab === 'shops' ? t('add_shop') : t('add_veh');
   const list = matTab === 'shops' ? db.shops : db.vehVendors;
   const type = matTab === 'shops' ? 'shop' : 'veh';
@@ -446,10 +503,10 @@ function renderMaterials() {
 
     const dueHtml = cred > 0
       ? `<div style="font-size:10px;color:var(--red);">${t('credit_due')}: ₹${cred.toLocaleString('en-IN')}</div>`
-      : (cred < 0 ? `<div style="font-size:10px;color:var(--green);">கூடுதல் வரவு: ₹${Math.abs(cred).toLocaleString('en-IN')}</div>` : '');
+      : (cred < 0 ? `<div style="font-size:10px;color:var(--green);">${en ? 'Advance Credit' : 'கூடுதல் வரவு'}: ₹${Math.abs(cred).toLocaleString('en-IN')}</div>` : '');
 
     const histToggle = pays.length
-      ? `<div onclick="toggleVendorPayHist('${hKey}')" style="font-size:10px;color:var(--gold);cursor:pointer;margin-top:2px;">🧾 செட்டில் வரலாறு (${pays.length}) ${showHist ? '▲' : '▼'}</div>`
+      ? `<div onclick="toggleVendorPayHist('${hKey}')" style="font-size:10px;color:var(--gold);cursor:pointer;margin-top:2px;">🧾 ${en ? 'Settle History' : 'செட்டில் வரலாறு'} (${pays.length}) ${showHist ? '▲' : '▼'}</div>`
       : '';
 
     const histHtml = showHist && pays.length ? `<div class="sb-mat-pay-hist">${pays.map(vp => {
@@ -457,7 +514,7 @@ function renderMaterials() {
       return `<div class="sb-mat-pay-row">
         <span>📅 ${vp.date} • ${matEsc(vp.note)}</span>
         <span style="color:#34d399;font-weight:700;white-space:nowrap;">−₹${matRound2(vp.amt).toLocaleString('en-IN')}
-          <button class="btn btn-sm ${isC ? 'sb-mat-del-ok' : 'btn-red'}" style="padding:2px 6px;margin-left:4px;font-size:10px;" onclick="delVendorPay(${vp.id})">${isC ? 'நீக்கவா?' : '✕'}</button>
+          <button class="btn btn-sm ${isC ? 'sb-mat-del-ok' : 'btn-red'}" style="padding:2px 6px;margin-left:4px;font-size:10px;" onclick="delVendorPay(${vp.id})">${isC ? (en ? 'Delete?' : 'நீக்கவா?') : '✕'}</button>
         </span>
       </div>`;
     }).join('')}</div>` : '';
@@ -470,7 +527,7 @@ function renderMaterials() {
           ${histToggle}
         </div>
         <div class="row" style="gap:4px;">
-          ${cred > 0 ? `<button class="btn btn-sm btn-green" onclick="openVendorSettleModal('${type}',${v.id})">💸 செட்டில்</button>` : ''}
+          ${cred > 0 ? `<button class="btn btn-sm btn-green" onclick="openVendorSettleModal('${type}',${v.id})">💸 ${en ? 'Settle' : 'செட்டில்'}</button>` : ''}
           <button class="btn btn-sm" onclick="openMatBuy('${type}',${v.id},0)">${t('add_btn')}</button>
           <button class="btn btn-sm btn-red" onclick="delItem('${colName}',${v.id})">🗑️</button>
         </div>
@@ -490,7 +547,7 @@ function renderMaterials() {
         <div class="row" style="gap:4px;">
           <b class="c-gold">₹${matRound2(p.total).toLocaleString('en-IN')}</b>
           <button class="btn btn-sm btn-dark" onclick="openMatBuy('${p.type}',${p.vendorId},${p.id})">✏️</button>
-          <button class="btn btn-sm ${isC ? 'sb-mat-del-ok' : 'btn-red'}" onclick="delMatPurchase(${p.id})">${isC ? 'நீக்கவா?' : '🗑️'}</button>
+          <button class="btn btn-sm ${isC ? 'sb-mat-del-ok' : 'btn-red'}" onclick="delMatPurchase(${p.id})">${isC ? (en ? 'Delete?' : 'நீக்கவா?') : '🗑️'}</button>
         </div>
       </div>
       <div style="font-size:11px;color:var(--muted);margin-top:3px;">${matEsc(p.vendorName)}${sName ? ' • 🏗️ ' + matEsc(sName) : ''} • 📅 ${p.date} • ${p.qty} ${matEsc(p.unit)} (${p.payMode})</div>
