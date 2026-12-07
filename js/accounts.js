@@ -1,4 +1,4 @@
-/* SiteBook - Accounts Module (Company Expense + Custom Other Input) */
+/* SiteBook - Final Bug-Free Accounts Module (Completed Site Edit Safe + Company Expense + Custom Other) */
 let accFilter = 'all';
 let _accLastUid = 0;
 
@@ -20,11 +20,12 @@ function accEsc(str) {
 }
 
 function accToday() {
+  if (typeof getLocalToday === 'function') return getLocalToday();
   return typeof TODAY !== 'undefined' && TODAY ? TODAY : new Date().toISOString().split('T')[0];
 }
 
 function isAccEnglish() {
-  return typeof t === 'function' && String(t('cash_in')).toLowerCase() === 'cash in';
+  return !!(typeof db !== 'undefined' && db.settings && db.settings.lang === 'en');
 }
 
 function getCompOutLabel() {
@@ -61,9 +62,29 @@ function ensureAccOtherBox() {
   return wrap;
 }
 
+function ensureSiteOptionInSelect(sel, siteId) {
+  if (!sel || !siteId) return;
+  const exists = Array.from(sel.options).some(o => String(o.value) === String(siteId));
+  if (!exists) {
+    const s = (db.sites || []).find(x => String(x.id) === String(siteId));
+    if (s) {
+      const opt = document.createElement('option');
+      opt.value = s.id;
+      opt.textContent = s.name + (s.completed ? ' (✓)' : '');
+      opt.setAttribute('data-temp-site', '1');
+      sel.appendChild(opt);
+    }
+  }
+}
+
 function openAccModal(type, editId = 0) {
   if (!Array.isArray(db.accounts)) db.accounts = [];
   ensureAccOtherBox();
+
+  const siteEl = document.getElementById('accSite');
+  if (siteEl) {
+    Array.from(siteEl.querySelectorAll('option[data-temp-site="1"]')).forEach(o => o.remove());
+  }
 
   document.getElementById('editAccId').value = editId;
   document.getElementById('accType').value = type;
@@ -95,14 +116,16 @@ function openAccModal(type, editId = 0) {
 
   const amtEl = document.getElementById('accAmt');
   if (amtEl) amtEl.style.borderColor = '';
-  const siteEl = document.getElementById('accSite');
 
   if (editId) {
     const a = db.accounts.find(x => x.id === editId);
     if (a) {
       document.getElementById('accDate').value = a.date || accToday();
       document.getElementById('accSource').value = a.source || 'site';
-      if (siteEl && a.siteId) siteEl.value = a.siteId;
+      if (siteEl && a.siteId) {
+        ensureSiteOptionInSelect(siteEl, a.siteId);
+        siteEl.value = a.siteId;
+      }
       if (otherInp) otherInp.value = a.otherLabel || '';
       document.getElementById('accNote').value = a.note || '';
       document.getElementById('accAmt').value = a.amt || '';
@@ -112,6 +135,8 @@ function openAccModal(type, editId = 0) {
     document.getElementById('accAmt').value = '';
     document.getElementById('accNote').value = '';
     if (otherInp) otherInp.value = '';
+    const act = typeof getActiveSite === 'function' ? getActiveSite() : null;
+    if (siteEl && act) siteEl.value = act.id;
   }
 
   onAccSourceChange();
@@ -227,8 +252,8 @@ function renderAccounts() {
     if (to) list = list.filter(a => a.date <= to);
   }
 
-  const fIn = accRound2(list.filter(a => a.type === 'in').reduce((s, a) => s + Number(a.amt), 0));
-  const fOut = accRound2(list.filter(a => a.type === 'out').reduce((s, a) => s + Number(a.amt), 0));
+  const fIn = accRound2(list.filter(a => a.type === 'in').reduce((s, a) => s + Number(a.amt || 0), 0));
+  const fOut = accRound2(list.filter(a => a.type === 'out').reduce((s, a) => s + Number(a.amt || 0), 0));
   const totalSus = typeof getTotalPendingSuspense === 'function' ? getTotalPendingSuspense() : 0;
   const fSus = accFilter === 'all' ? totalSus : 0;
   const fNet = accRound2(fIn - fOut - fSus);
@@ -246,7 +271,7 @@ function renderAccounts() {
   document.getElementById('accList').innerHTML = list.map(a => {
     const sName = getAccSourceDisplay(a);
     const actionBtns = a.fromSuspense
-      ? `<button class="btn btn-sm btn-dark" onclick="if(typeof openSuspenseModal==='function')openSuspenseModal()" title="சஸ்பென்ஸில் திருத்தவும்">⏳</button>`
+      ? `<button class="btn btn-sm btn-dark" onclick="if(typeof openSuspenseModal==='function')openSuspenseModal()" title="${isAccEnglish() ? 'Edit in Suspense' : 'சஸ்பென்ஸில் திருத்தவும்'}">⏳</button>`
       : `<button class="btn btn-sm btn-dark" onclick="openAccModal('${a.type}',${a.id})">✏️</button>
          <button class="btn btn-sm btn-red" onclick="delItem('accounts',${a.id})">🗑️</button>`;
 
