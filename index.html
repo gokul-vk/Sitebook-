@@ -284,10 +284,23 @@
   </div>
 
   <div class="card">
-    <div class="sec-title"><span>☁️ Live Cloud Sync (Firebase)</span></div>
-    <div class="row">
-      <button class="btn btn-green" style="flex:1;" onclick="pushSiteBookCloudNow(true)">⬆️ Cloud-க்கு அனுப்பு</button>
-      <button class="btn btn-dark" style="flex:1;" onclick="pullSiteBookCloudNow(true)">⬇️ Cloud-இலிருந்து எடு</button>
+    <div class="sec-title"><span>☁️ Cloud Account &amp; Live Sync</span></div>
+    <div id="authLoggedOut">
+      <label>Email</label>
+      <input type="email" id="authEmail" placeholder="name@gmail.com">
+      <label>Password (குறைந்தது 6 எழுத்துகள்)</label>
+      <input type="password" id="authPass" placeholder="••••••">
+      <div class="row" style="margin-top:8px;">
+        <button class="btn btn-green" style="flex:1;" onclick="sbAuthAction('login')">🔑 Login</button>
+        <button class="btn btn-dark" style="flex:1;" onclick="sbAuthAction('signup')">📝 புதிய கணக்கு</button>
+      </div>
+    </div>
+    <div id="authLoggedIn" style="display:none;">
+      <div style="font-size:12px;margin-bottom:8px;">உள்நுழைந்த கணக்கு: <b id="authUserEmail" class="c-gold"></b></div>
+      <div class="row">
+        <button class="btn btn-green" style="flex:1;" onclick="pushSiteBookCloudNow(true)">⬆️ Sync செய்</button>
+        <button class="btn btn-red" style="flex:1;" onclick="sbLogout()">🚪 Logout</button>
+      </div>
     </div>
   </div>
 
@@ -462,7 +475,7 @@
 </div></div>
 <div id="printArea"></div>
 
-<!-- Fail-Safe Splash Auto-Hide (எந்தப் பிழை வந்தாலும் 1 வினாடியில் ஆப் திறக்கும்) -->
+<!-- Fail-Safe Splash Auto-Hide -->
 <script>
 setTimeout(function() {
   var sp = document.getElementById('splash');
