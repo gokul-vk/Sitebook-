@@ -1,4 +1,4 @@
-/* SiteBook - Standalone Bug-Free Labour Module (Date-Based Week Keys + WebView Safe + Accounts Sync) */
+/* SiteBook - Standalone Bug-Free Labour Module (Sun–Sat Week + Saturday Pay Day + Accounts Sync) */
 let labourWeekOffset = 0, activeTeamId = null;
 let _labLastUid = 0;
 let _labAction = null; // { mode: 'adv' | 'editAdv' | 'settle' | 'undoSettle', teamId }
@@ -37,28 +37,41 @@ function isLabEn() {
   return !!(typeof db !== 'undefined' && db.settings && db.settings.lang === 'en');
 }
 
-function getWeekMondayDate(offset) {
+// வாரத்தின் தொடக்க நாள்: ஞாயிறு (Sunday = 0)
+function getWeekSundayDate(offset) {
   const now = new Date();
   now.setHours(12, 0, 0, 0);
-  const day = now.getDay() || 7; // Mon=1 .. Sun=7
-  const mon = new Date(now);
-  mon.setDate(now.getDate() - (day - 1) + ((Number(offset) || 0) * 7));
-  return mon;
+  const day = now.getDay(); // Sun=0, Mon=1 .. Sat=6
+  const sun = new Date(now);
+  sun.setDate(now.getDate() - day + ((Number(offset) || 0) * 7));
+  return sun;
+}
+
+// பிற கோப்புகள் பழைய பெயரை அழைத்தால் பிழை வராமல் இருக்க Alias
+function getWeekMondayDate(offset) {
+  return getWeekSundayDate(offset);
+}
+
+function getWeekSaturdayDate(offset) {
+  const sun = getWeekSundayDate(offset);
+  const sat = new Date(sun);
+  sat.setDate(sun.getDate() + 6);
+  return sat;
 }
 
 function getWeekKey(offset) {
-  return labFormatLocalDate(getWeekMondayDate(offset));
+  return labFormatLocalDate(getWeekSundayDate(offset));
 }
 
 function getWeekRangeLabel(offset) {
-  const mon = getWeekMondayDate(offset);
-  const sat = new Date(mon);
-  sat.setDate(mon.getDate() + 5);
+  const sun = getWeekSundayDate(offset);
+  const sat = getWeekSaturdayDate(offset);
   const fmt = d => d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short' });
-  return `📅 ${fmt(mon)} – ${fmt(sat)}`;
+  const tag = isLabEn() ? 'Sun–Sat' : 'ஞா–சனி';
+  return `📅 ${fmt(sun)} – ${fmt(sat)} (${tag})`;
 }
 
-// பழைய 0, -1, -2 வார Key-களைத் தானாகவே திங்கட்கிழமைத் தேதி Key-க்கு மாற்றும்
+// பழைய 0, -1, -2 வார Key-களைத் தானாகவே ஞாயிற்றுக்கிழமைத் தேதி Key-க்கு மாற்றும்
 function migrateLegacyLabourWeeks() {
   if (typeof db === 'undefined' || !Array.isArray(db.teams)) return;
   let changed = false;
@@ -190,6 +203,13 @@ function getTeamWeekData(team, offset) {
     const daysObj = {};
     DAYS_LIST.forEach(d => { daysObj[d.k] = roles.map(() => 0); });
     team.weeks[weekKey] = { days: daysObj, adv: 0, settled: false };
+  } else {
+    // ஞாயிறு (sun) போன்ற புதிய நாட்கள் விடுபட்டிருந்தால் மட்டும் சேர்க்கும்
+    DAYS_LIST.forEach(d => {
+      if (!Array.isArray(team.weeks[weekKey].days[d.k])) {
+        team.weeks[weekKey].days[d.k] = roles.map(() => 0);
+      }
+    });
   }
   return team.weeks[weekKey];
 }
@@ -261,13 +281,22 @@ function renderTeamDetail() {
   const w = getTeamWeekData(tObj, labourWeekOffset);
   const gross = calcTeamWeekGross(tObj, w);
   const bal = labRound2(gross - Number(w.adv || 0));
+  const sunDate = getWeekSundayDate(labourWeekOffset);
+  const dayFmt = d => d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short' });
 
-  let daysHtml = DAYS_LIST.map(d => {
+  let daysHtml = DAYS_LIST.map((d, idx) => {
     const cArr = (w.days && w.days[d.k]) || roles.map(() => 0);
     const dayAmt = calcDayAmount(tObj, cArr);
     const summary = roles.map((r, i) => `${l === 'ta' ? (r.ta || r.n) : (r.en || r.n)}: ${cArr[i] || 0}`).join(' | ');
-    return `<div class="list-item row-between" onclick="openDayAttModal(${tObj.id}, '${d.k}')" style="cursor:pointer;">
-      <div><b>📅 ${l === 'ta' ? d.ta : d.en}</b><div style="font-size:11px;color:var(--muted);margin-top:2px;">${labEsc(summary)}</div></div>
+    const curDate = new Date(sunDate);
+    curDate.setDate(sunDate.getDate() + idx);
+    const isSat = d.k === 'sat';
+    const satStyle = isSat ? 'border:1px solid rgba(245,180,0,0.45);' : '';
+    return `<div class="list-item row-between" onclick="openDayAttModal(${tObj.id}, '${d.k}')" style="cursor:pointer;${satStyle}">
+      <div>
+        <b>${isSat ? '💵' : '📅'} ${l === 'ta' ? d.ta : d.en} <span style="font-size:11px;font-weight:500;color:var(--muted);">(${dayFmt(curDate)})</span></b>
+        <div style="font-size:11px;color:var(--muted);margin-top:2px;">${labEsc(summary)}</div>
+      </div>
       <div style="text-align:right;"><b class="${dayAmt > 0 ? 'c-gold' : ''}">₹${dayAmt.toLocaleString('en-IN')}</b><div style="font-size:10px;color:var(--green);">✎</div></div>
     </div>`;
   }).join('');
@@ -445,14 +474,18 @@ function toggleSettleTeam(id) {
   } else {
     const gross = calcTeamWeekGross(tObj, w);
     const bal = labRound2(gross - Number(w.adv || 0));
+    // கடந்த வாரம் என்றால் அந்த வார சனிக்கிழமை தேதி; நடப்பு வாரம் என்றால் இன்றைய தேதி
+    const defaultPayDate = labourWeekOffset < 0
+      ? labFormatLocalDate(getWeekSaturdayDate(labourWeekOffset))
+      : labToday();
     _labAction = { mode: 'settle', teamId: id };
-    document.getElementById('sbLabTitle').textContent = en ? `✅ ${tObj.name} — Settle Salary` : `✅ ${tObj.name} — சம்பளம் செட்டில்`;
+    document.getElementById('sbLabTitle').textContent = en ? `✅ ${tObj.name} — Saturday Salary Settle` : `✅ ${tObj.name} — சனிக்கிழமை சம்பளம் செட்டில்`;
     document.getElementById('sbLabMsg').innerHTML = en
       ? `Total: <b>₹${gross.toLocaleString('en-IN')}</b> | Adv: <b>₹${labRound2(w.adv).toLocaleString('en-IN')}</b><br>Settle Balance: <b style="color:#34d399;">₹${bal.toLocaleString('en-IN')}</b> (Auto-added to Accounts)`
       : `மொத்தம்: <b>₹${gross.toLocaleString('en-IN')}</b> | அட்வான்ஸ்: <b>₹${labRound2(w.adv).toLocaleString('en-IN')}</b><br>செட்டில் தொகை: <b style="color:#34d399;">₹${bal.toLocaleString('en-IN')}</b> (அக்கவுண்ட்ஸில் தானாகச் செலவாகும்)`;
     document.getElementById('sbLabAmtWrap').style.display = 'none';
     document.getElementById('sbLabMetaWrap').style.display = 'block';
-    document.getElementById('sbLabDate').value = labToday();
+    document.getElementById('sbLabDate').value = defaultPayDate;
     fillLabSiteSelect();
     document.getElementById('sbLabOkBtn').textContent = en ? `Settle ₹${bal.toLocaleString('en-IN')}` : `செட்டில் ₹${bal.toLocaleString('en-IN')}`;
     document.getElementById('sbLabOkBtn').style.background = '#10b981';
