@@ -1,4 +1,4 @@
-/* SiteBook - Standalone Bug-Free Suspense Passbook Module */
+/* SiteBook - Final Bug-Free Suspense Passbook Module */
 (function () {
   const expandedPersons = {};
   let activeTxn = null;
@@ -19,6 +19,7 @@
   }
 
   function todayStr() {
+    if (typeof getLocalToday === 'function') return getLocalToday();
     return typeof TODAY !== 'undefined' && TODAY ? TODAY : new Date().toISOString().split('T')[0];
   }
 
@@ -267,7 +268,10 @@
 
     const siteWrap = document.getElementById('sbSubSiteWrap');
     if (type === 'bill') {
-      const siteOpts = db.sites.map(s => `<option value="${s.id}">${safeEsc(s.name)}</option>`).join('');
+      const actSites = db.sites.filter(s => !s.completed);
+      const compSites = db.sites.filter(s => !!s.completed);
+      const siteOpts = [...actSites, ...compSites]
+        .map(s => `<option value="${s.id}">${safeEsc(s.name)}${s.completed ? ' (✓)' : ''}</option>`).join('');
       document.getElementById('sbSubSite').innerHTML = `<option value="0">கம்பெனி செலவு / பொது</option>` + siteOpts;
       siteWrap.style.display = 'block';
     } else {
