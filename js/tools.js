@@ -1,4 +1,4 @@
-/* SiteBook - Tools, M-Book, DPR, Photos, Master PDF Reports & Safe Backup/Restore Module */
+/* SiteBook - Final Bug-Free Tools, M-Book, DPR, Photos, Master PDF Reports & Safe Backup/Restore */
 let _toolLastUid = 0;
 
 function toolUid() {
@@ -221,9 +221,10 @@ function renderPhotos() {
   if (!Array.isArray(db.photos)) db.photos = [];
   const box = document.getElementById('photosGallery');
   if (!box) return;
-  box.innerHTML = db.photos.length ? db.photos.map(p =>
+  const localNote = `<div style="font-size:11px;color:var(--muted);text-align:center;margin-bottom:8px;">ℹ️ ${isToolEn() ? 'Site photos are stored only on this device (not synced to Cloud).' : 'சைட் போட்டோக்கள் இந்தப் போனில் மட்டுமே சேமிக்கப்படும் (Cloud-இல் Sync ஆகாது).'}</div>`;
+  box.innerHTML = localNote + (db.photos.length ? db.photos.map(p =>
     `<div class="card" style="padding:6px;position:relative;"><img src="${p.src}" style="width:100%;border-radius:10px;"><button class="btn btn-sm btn-red" style="position:absolute;top:12px;right:12px;" onclick="delItem('photos',${p.id})">🗑️</button></div>`
-  ).join('') : `<p style="color:var(--muted);text-align:center;">${t('no_data')}</p>`;
+  ).join('') : `<p style="color:var(--muted);text-align:center;">${t('no_data')}</p>`);
 }
 
 /* ==================== REMINDERS ==================== */
@@ -413,13 +414,147 @@ function generatePdfReport() {
       </table>
     `;
   } else {
-    const sName = (db.sites.find(s => s.id == sId) || {}).name || 'Site';
+    const siteObj = db.sites.find(s => s.id == sId);
+    const sName = (siteObj ? siteObj.name : 'Site') + (siteObj && siteObj.completed ? ' (Completed)' : '');
     const accs = db.accounts.filter(a => a.siteId == sId && inDateRange(a.date, fromDate, toDate));
     const tIn = toolRound2(accs.filter(a => a.type === 'in').reduce((s, a) => s + Number(a.amt || 0), 0));
     const tOut = toolRound2(accs.filter(a => a.type === 'out').reduce((s, a) => s + Number(a.amt || 0), 0));
     const rows = accs.map(a => `<tr><td>${a.date}</td><td>${esc(a.note)}</td><td>${a.type === 'in' ? 'In' : 'Out'}</td><td>₹${toolRound2(a.amt).toLocaleString('en-IN')}</td></tr>`).join('');
 
-    const creds = db.purchases.filter(p => p.siteId == sId && p.payMode === 'credit');
+    const creds = db.purchases.filter(p => p.siteId == sId && p.payMode === 'credit' && inDateRange(p.date, fromDate, toDate));
     const tCred = toolRound2(creds.reduce((s, p) => s + Number(p.total || 0), 0));
-    const tPaid = toolRound2((db.vendorPayments || []).filter(vp => vp.siteId == sId).reduce((s, vp) => s + Number(vp.amt || 0), 0));
-    const netCred = Math
+    const tPaid = toolRound2((db.vendorPayments || []).filter(vp => vp.siteId == sId && inDateRange(vp.date, fromDate, toDate)).reduce((s, vp) => s + Number(vp.amt || 0), 0));
+    const netCred = Math.max(0, toolRound2(tCred - tPaid));
+    const credRows = creds.map(p => `<tr><td>${p.date}</td><td>${esc(p.vendorName)}</td><td>${esc(p.item)}</td><td>₹${toolRound2(p.total).toLocaleString('en-IN')}</td></tr>`).join('');
+
+    bodyHtml = `
+      <p style="text-align:center;margin-bottom:12px;">Site: <b>${esc(sName)}</b> | Period: <b>${esc(periodLabel)}</b></p>
+      <h4>Accounts Summary</h4>
+      <table><thead><tr><th>Date</th><th>Description</th><th>Type</th><th>Amount</th></tr></thead>
+      <tbody>${rows || '<tr><td colspan="4">No entries</td></tr>'}
+      <tr style="font-weight:bold;"><td colspan="3">Total In: ₹${tIn.toLocaleString('en-IN')} | Total Out: ₹${tOut.toLocaleString('en-IN')}</td><td>Net: ₹${toolRound2(tIn - tOut).toLocaleString('en-IN')}</td></tr></tbody></table>
+      ${creds.length ? `<h4 style="margin-top:16px;">Credit Bills</h4><table><thead><tr><th>Date</th><th>Vendor</th><th>Item</th><th>Amount</th></tr></thead><tbody>${credRows}<tr style="font-weight:bold;"><td colspan="3">Net Credit Due (After Paid ₹${tPaid.toLocaleString('en-IN')})</td><td>₹${netCred.toLocaleString('en-IN')}</td></tr></tbody></table>` : ''}
+    `;
+  }
+
+  document.getElementById('printArea').innerHTML = `
+    <h2 style="text-align:center;">${compTitle}</h2>
+    <p style="text-align:center;margin-bottom:8px;">Supervisor: <b>${supName}</b> | Generated: <b>${toolToday()}</b></p>
+    ${bodyHtml}
+  `;
+  window.print();
+}
+
+/* ==================== BACKUP & RESTORE ==================== */
+function applyRestoredDb(parsed) {
+  if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.sites)) {
+    return false;
+  }
+  const base = typeof cloneDefaultDb === 'function'
+    ? cloneDefaultDb()
+    : JSON.parse(JSON.stringify(DEFAULT_DATA));
+
+  db = Object.assign(base, parsed);
+  db.settings = Object.assign({}, base.settings, parsed.settings || {});
+  if (typeof ensureDbSchema === 'function') ensureDbSchema();
+  if (typeof migrateLegacyLabourWeeks === 'function') migrateLegacyLabourWeeks();
+
+  saveDb();
+  if (typeof applyTheme === 'function') applyTheme();
+  if (typeof applyLang === 'function') applyLang();
+
+  const compEl = document.getElementById('setCompName');
+  const supEl = document.getElementById('setSupName');
+  if (compEl) compEl.value = db.settings.company || '';
+  if (supEl) supEl.value = db.settings.supervisor || '';
+
+  if (typeof renderAll === 'function') renderAll();
+  return true;
+}
+
+function exportBackup() {
+  if (typeof ensureDbSchema === 'function') ensureDbSchema();
+  const safeDb = { ...db, photos: [] };
+  const jsonStr = JSON.stringify(safeDb, null, 2);
+  const fileName = `SiteBook_Backup_${toolToday()}.json`;
+  if (window.AndroidBridge && AndroidBridge.saveJsonFile) {
+    AndroidBridge.saveJsonFile(jsonStr, fileName);
+  } else {
+    document.getElementById('exportText').value = jsonStr;
+    openModal('modalExport');
+  }
+}
+
+function copyExportText() {
+  const el = document.getElementById('exportText');
+  if (el) toolCopyText(el.value);
+}
+
+function startFileRestore() {
+  if (window.AndroidBridge && AndroidBridge.openJsonFile) {
+    AndroidBridge.openJsonFile();
+  } else {
+    openModal('modalRestore');
+  }
+}
+
+window.onJsonFileRestored = function (b64) {
+  try {
+    const bytes = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+    const jsonStr = new TextDecoder('utf-8').decode(bytes);
+    const parsed = JSON.parse(jsonStr);
+    if (applyRestoredDb(parsed)) {
+      toolToast(isToolEn() ? 'Restore Successful ✓' : 'Restore வெற்றிகரமாக முடிந்தது ✓');
+    } else {
+      toolToast(isToolEn() ? 'Invalid SiteBook backup file!' : 'இது சரியான SiteBook பேக்கப் ஃபைல் இல்லை!');
+    }
+  } catch (e) {
+    toolToast(isToolEn() ? 'Corrupted file (Invalid JSON)!' : 'ஃபைல் பழுதடைந்துள்ளது (Invalid JSON)!');
+  }
+};
+
+function importBackup() {
+  try {
+    const raw = (document.getElementById('restoreText').value || '').trim();
+    const parsed = JSON.parse(raw);
+    if (applyRestoredDb(parsed)) {
+      closeModals();
+      toolToast(isToolEn() ? 'Restore Successful ✓' : 'Restore வெற்றிகரமாக முடிந்தது ✓');
+    } else {
+      toolToast(isToolEn() ? 'Invalid Backup!' : 'சரியான பேக்கப் இல்லை!');
+    }
+  } catch (e) {
+    toolToast(isToolEn() ? 'Invalid JSON!' : 'தவறான JSON வடிவம்!');
+  }
+}
+
+/* ==================== INIT ==================== */
+setTimeout(() => {
+  const sp = document.getElementById('splash');
+  if (sp) sp.classList.add('hide');
+}, 750);
+
+if (typeof ensureDbSchema === 'function') ensureDbSchema();
+if (typeof applyTheme === 'function') applyTheme();
+if (typeof initLabourSelects === 'function') initLabourSelects();
+if (typeof initMatSelects === 'function') initMatSelects();
+if (typeof applyLang === 'function') applyLang();
+if (typeof renderAll === 'function') renderAll();
+
+const _todayInit = toolToday();
+const _dprDate = document.getElementById('dprDate');
+const _purDate = document.getElementById('purDate');
+const _accSpecDate = document.getElementById('accSpecDate');
+const _matFilterDate = document.getElementById('matFilterDate');
+const _repFromDate = document.getElementById('repFromDate');
+const _repToDate = document.getElementById('repToDate');
+const _setComp = document.getElementById('setCompName');
+const _setSup = document.getElementById('setSupName');
+if (_dprDate) _dprDate.value = _todayInit;
+if (_purDate) _purDate.value = _todayInit;
+if (_accSpecDate) _accSpecDate.value = _todayInit;
+if (_matFilterDate) _matFilterDate.value = _todayInit;
+if (_repFromDate) _repFromDate.value = '';
+if (_repToDate) _repToDate.value = _todayInit;
+if (_setComp) _setComp.value = db.settings.company || '';
+if (_setSup) _setSup.value = db.settings.supervisor || '';
