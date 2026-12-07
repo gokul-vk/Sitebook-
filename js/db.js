@@ -1,6 +1,5 @@
-/* SiteBook - Database, I18N, WebView-Safe Delete & Firebase Live Cloud Sync Module */
-const FIREBASE_DB_URL = 'https://sitebook-2895d-default-rtdb.firebaseio.com';
-const SITEBOOK_SYNC_PATH = 'sitebook_shared_data/main';
+/* SiteBook - Database, I18N, WebView-Safe Delete & Zero-Blocking Firebase REST Live Sync */
+const FIREBASE_REST_URL = 'https://sitebook-2895d-default-rtdb.firebaseio.com/sitebook_shared_data/main.json';
 const DB_TS_KEY = 'sitebook_last_updated_at';
 
 function getLocalToday() {
@@ -11,7 +10,6 @@ function getLocalToday() {
   return `${y}-${m}-${day}`;
 }
 
-// நள்ளிரவுக்குப் பிறகும் தானாகப் புதிய தேதியை வழங்கும் Live TODAY Getter
 Object.defineProperty(window, 'TODAY', {
   get: getLocalToday,
   configurable: true
@@ -114,9 +112,9 @@ function loadDbSafe() {
 }
 
 let db = loadDbSafe();
-let _sbFirebaseDb = null;
 let _sbSyncPaused = false;
 let _sbPushTimer = null;
+let _sbPulling = false;
 
 function ensureDbSchema() {
   if (!db || typeof db !== 'object') db = cloneDefaultDb();
@@ -171,55 +169,60 @@ function saveDb(skipCloudPush) {
     clearTimeout(_sbPushTimer);
     _sbPushTimer = setTimeout(() => {
       pushSiteBookCloudNow(false, nowTs);
-    }, 250);
+    }, 300);
   }
 }
 
+/* ==================== ZERO-BLOCKING FIREBASE REST SYNC ==================== */
 function pushSiteBookCloudNow(showFeedback, forcedTs) {
-  try {
-    if (!_sbFirebaseDb) initSiteBookCloudSync();
-    if (!_sbFirebaseDb || (typeof navigator !== 'undefined' && navigator.onLine === false)) {
-      if (showFeedback) {
-        showDbToast(db.settings.lang === 'ta' ? 'இணைய இணைப்பு இல்லை (Offline)' : 'No internet (Offline)');
-      }
-      return;
-    }
-    const ts = forcedTs || Date.now();
-    localStorage.setItem(DB_TS_KEY, String(ts));
-    const cleanDb = Object.assign({}, db, { photos: [] });
+  if (typeof fetch !== 'function') return;
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    if (showFeedback) showDbToast(db.settings.lang === 'ta' ? 'இணைய இணைப்பு இல்லை (Offline)' : 'Offline');
+    return;
+  }
+  const ts = forcedTs || Date.now();
+  try { localStorage.setItem(DB_TS_KEY, String(ts)); } catch (e) {}
+  const cleanDb = Object.assign({}, db, { photos: [] });
 
-    _sbFirebaseDb.ref(SITEBOOK_SYNC_PATH).set({
+  fetch(FIREBASE_REST_URL, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
       updatedAt: ts,
       sourceUrl: 'https://gokul-vk.github.io/Sitebook-/',
       data: cleanDb
-    }).then(() => {
-      if (showFeedback) {
-        showDbToast(db.settings.lang === 'ta' ? 'Cloud Sync முடிந்தது ✓' : 'Cloud Sync Done ✓');
-      }
-    }).catch((err) => {
-      if (showFeedback) {
-        showDbToast('Sync Error: ' + (err && err.message ? err.message : 'Failed'));
-      }
-    });
-  } catch (e) {}
+    })
+  }).then(res => {
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    if (showFeedback) showDbToast(db.settings.lang === 'ta' ? 'Cloud-க்கு அனுப்பப்பட்டது ✓' : 'Synced to Cloud ✓');
+  }).catch(() => {
+    if (showFeedback) showDbToast(db.settings.lang === 'ta' ? 'Cloud Sync தோல்வி' : 'Cloud Sync Failed');
+  });
 }
 
-function initSiteBookCloudSync() {
-  try {
-    if (typeof firebase === 'undefined' || !FIREBASE_DB_URL.startsWith('https://')) return;
-    if (!firebase.apps.length) {
-      firebase.initializeApp({ databaseURL: FIREBASE_DB_URL });
-    }
-    _sbFirebaseDb = firebase.database();
+function pullSiteBookCloudNow(showFeedback) {
+  if (_sbPulling || typeof fetch !== 'function') return;
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    if (showFeedback) showDbToast(db.settings.lang === 'ta' ? 'இணைய இணைப்பு இல்லை (Offline)' : 'Offline');
+    return;
+  }
+  _sbPulling = true;
 
-    _sbFirebaseDb.ref(SITEBOOK_SYNC_PATH).on('value', (snap) => {
-      const remote = snap.val();
-      if (!remote || typeof remote !== 'object' || !remote.data) return;
-
+  fetch(FIREBASE_REST_URL + '?t=' + Date.now(), { cache: 'no-store' })
+    .then(res => {
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      return res.json();
+    })
+    .then(remote => {
+      _sbPulling = false;
+      if (!remote || typeof remote !== 'object' || !remote.data) {
+        if (showFeedback) showDbToast(db.settings.lang === 'ta' ? 'Cloud-இல் புதிய டேட்டா இல்லை' : 'No cloud data yet');
+        return;
+      }
       const localTs = Number(localStorage.getItem(DB_TS_KEY) || 0);
       const remoteTs = Number(remote.updatedAt || 0);
 
-      if (remoteTs > localTs) {
+      if (showFeedback || remoteTs > localTs) {
         _sbSyncPaused = true;
         const localPhotos = Array.isArray(db.photos) ? db.photos : [];
         const localTheme = db.settings && db.settings.theme ? db.settings.theme : 'dark';
@@ -239,14 +242,27 @@ function initSiteBookCloudSync() {
         if (typeof applyLang === 'function') applyLang();
         if (typeof renderAll === 'function') renderAll();
         _sbSyncPaused = false;
+
+        if (showFeedback) showDbToast(db.settings.lang === 'ta' ? 'Cloud டேட்டா அப்டேட் ஆனது ✓' : 'Updated from Cloud ✓');
       }
+    })
+    .catch(() => {
+      _sbPulling = false;
+      if (showFeedback) showDbToast(db.settings.lang === 'ta' ? 'Cloud இணைப்பு தோல்வி' : 'Cloud Fetch Failed');
     });
-  } catch (e) {
-    _sbSyncPaused = false;
-  }
 }
 
-/* WebView-Safe Custom Delete Confirmation (Replaces native confirm()) */
+// ஆப் திறந்த 1 வினாடிக்குப் பிறகு & ஒவ்வொரு 6 வினாடிக்கும் பின்னணியில் Live Sync
+setTimeout(() => pullSiteBookCloudNow(false), 1200);
+setInterval(() => {
+  if (!document.hidden) pullSiteBookCloudNow(false);
+}, 6000);
+window.addEventListener('online', () => pullSiteBookCloudNow(false));
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) pullSiteBookCloudNow(false);
+});
+
+/* WebView-Safe Custom Delete Confirmation */
 let _pendingDelCtx = null;
 
 function ensureDelModal() {
@@ -343,7 +359,3 @@ function delItem(col, id) {
   document.getElementById('sb-del-overlay').style.display = 'flex';
   return false;
 }
-
-// ஆப் தொடங்கியதும் & இணையம் மீண்டும் வந்ததும் Live Sync தொடங்கும்
-initSiteBookCloudSync();
-window.addEventListener('online', () => initSiteBookCloudSync());
